@@ -362,3 +362,28 @@ body::before {
   exit 15% { opacity: 1; transform: none; }
   exit 100% { opacity: .15; transform: translateY(-2vh) scale(.965); }
 }
+
+/* The slideshow as a story, on a phone (scripts/cinema.js): bars along the top, the series under them, the screen
+   itself as the controls (tap, hold, swipe). Holding clears everything but the photograph. */
+.cin { -webkit-touch-callout: none; }
+.cin-segs, .cin-head { display: none; }
+.cin[data-story] .cin-progress, .cin[data-story] .cin-bottom .ib:not(.cin-mode), .cin[data-story] .cin-cap .t { display: none; }
+.cin[data-story]::before { content: ""; position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: calc(110px + env(safe-area-inset-top, 0px)); background: linear-gradient(rgba(0, 0, 0, .38), transparent); pointer-events: none; }
+.cin[data-story] .cin-segs { display: flex; gap: 3px; position: absolute; z-index: 4; top: calc(8px + env(safe-area-inset-top, 0px)); left: 8px; right: 8px; pointer-events: none; }
+.cin-segs i { position: relative; flex: 1 1 0; height: 2px; border-radius: 1px; overflow: hidden; background: rgba(255, 255, 255, .32); }
+.cin-segs b { position: absolute; inset: 0; background: #fff; transform-origin: left; transform: scaleX(0); }
+.cin-segs i[data-done] b { transform: none; }
+.cin[data-story] .cin-head { display: grid; gap: 1px; position: absolute; z-index: 4; top: calc(20px + env(safe-area-inset-top, 0px)); left: 14px; right: 150px; color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); pointer-events: none; }
+.cin-head .t { font-size: 15px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cin-head .m { font-size: 12px; font-weight: 300; color: rgba(255, 255, 255, .78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Always there in a story (there is no pointer to bring them back): close, link and fit/fill, top right. */
+.cin[data-story] .cin-ctl { opacity: 1; pointer-events: auto; }
+.cin[data-story] .cin-top { top: calc(14px + env(safe-area-inset-top, 0px)); right: 4px; gap: 0; }
+.cin[data-story] .cin-bottom { left: auto; right: 92px; bottom: auto; top: calc(14px + env(safe-area-inset-top, 0px)); translate: none; }
+.cin[data-story] .cin-mode { margin: 0; }
+.cin[data-story] .ib { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .5)); }
+.cin[data-story] .cin-cap { bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+.cin[data-story] .cin-toast { top: calc(64px + env(safe-area-inset-top, 0px)); right: 12px; }
+.cin[data-story] :is(.cin-segs, .cin-head, .cin-ctl, .cin-cap) { transition: opacity .2s ease-out; }
+.cin[data-story][data-holding] :is(.cin-segs, .cin-head, .cin-ctl, .cin-cap) { opacity: 0 !important; }
+.cin[data-story][data-holding]::before { opacity: 0; }

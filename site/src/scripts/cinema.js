@@ -20,6 +20,9 @@
 // address is that link (copy it from the address bar, or with the link button); closing it takes ?play away.
 // Controls appear when the pointer moves and go again when it rests; the caption keeps its own time and does
 // not follow the pointer. Space pauses, arrows step. With reduced motion nothing drifts; photographs still fade.
+// On a phone it is a story, as social apps show them: a bar per photograph of the series along the top, the series
+// named under it; a tap on the right goes on, on the left goes back; holding pauses (and clears the screen);
+// swiping sideways moves to the next or previous series, swiping down closes.
 import { previewSize } from "./lightbox-image.js";
 import { pageLang } from "../i18n/ui.js";
 import { calm } from "./motion.js";
@@ -36,6 +39,8 @@ const pad = (n) => String(n).padStart(2, "0");
 const url = (it, size) => `${S?.base ?? ""}/${it.id}/${size}.webp`;
 const portrait = (it) => it.h > it.w * 1.05;
 const wide = () => innerWidth > innerHeight * 1.15;
+const phone = matchMedia("(pointer: coarse) and (max-width: 940px), (pointer: coarse) and (max-height: 500px)");
+const EASE = "cubic-bezier(.32, .72, 0, 1)";
 
 function load() {
   data ??= fetch("/cinema.json").then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch((e) => { data = null; throw e; });
@@ -126,7 +131,8 @@ function prefetch(s) {
 }
 
 // --- Showing a slide. The one leaving keeps drifting while it fades, so it never jumps back to where it began.
-async function present(s, { quick = false } = {}) {
+// slide: -1 or 1 when moving to another series by a swipe: the next one slides in from that side.
+async function present(s, { quick = false, slide = 0 } = {}) {
   const seq = ++S.seq, el = build(s);
   S.run?.cancel(); // the clock stops while the next slide gets ready
   await ready(el);
@@ -134,12 +140,17 @@ async function present(s, { quick = false } = {}) {
   const stage = $("cin-stage"), old = S.el, first = !old;
   stage.append(el);
   S.el = el; S.slide = s; S.drift = [];
-  const dip = !quick && !first && s.g.tone === "dark";
+  if (S.story) chapters(s);
+  const move = slide && old && !calm();
+  const dip = !quick && !move && !first && s.g.tone === "dark";
   const fadeIn = quick || calm() ? FADE.quick : first ? FADE.in : dip ? FADE.in : FADE.cross, delay = dip ? FADE.out * .85 : 0;
-  const arrive = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeIn, delay, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "backwards" });
+  const arrive = move
+    ? el.animate([{ transform: `translateX(${slide * 100}%)` }, { transform: "none" }], { duration: 460, easing: EASE })
+    : el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeIn, delay, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "backwards" });
   if (old) {
     for (const o of stage.querySelectorAll(".cin-slide")) if (o !== el && o !== old) o.remove(); // a slide still leaving from before
-    if (dip) old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE.out, easing: "ease-in", fill: "forwards" });
+    if (move) old.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-slide * 35}%)`, opacity: .3 }], { duration: 460, easing: EASE, fill: "forwards" });
+    else if (dip) old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE.out, easing: "ease-in", fill: "forwards" });
     // Gone only once the new one is fully in, so there is never a moment with nothing on screen.
     const gone = () => { if (old !== S?.el) old.remove(); };
     arrive.finished.then(gone, gone);
@@ -181,7 +192,8 @@ function caption(s, delay) {
 // The clock: the progress line along the bottom is the timer. When it is full, the next slide comes.
 function schedule(length) {
   S.run?.cancel();
-  const run = $("cin-bar").animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: length, easing: "linear", fill: "both" });
+  const bar = (S.story && S.segFill) || $("cin-bar"); // a story's clock is its photograph's own bar
+  const run = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: length, easing: "linear", fill: "both" });
   S.run = run;
   if (S.paused) run.pause();
   run.finished.then(() => { if (S?.run === run) step(1); }, () => {});
@@ -191,6 +203,28 @@ function step(d, quick = false) {
   if (!S?.slides) return;
   S.pos = (S.pos + d + S.slides.length) % S.slides.length;
   present(S.slides[S.pos], { quick });
+}
+// To the first photograph of the next (or previous) series.
+function jump(d) {
+  if (!S?.slides) return;
+  const k = S.series.indexOf(S.slides[S.pos].g), g = S.series[(k + d + S.series.length) % S.series.length];
+  S.pos = S.slides.findIndex((x) => x.g === g);
+  present(S.slides[S.pos], { slide: d });
+}
+
+// --- A story's bars and heading: one bar per photograph of the series (full for those seen, filling for the one
+// on screen), and the series named under them.
+function chapters(s) {
+  const segs = $("cin-segs"), head = $("cin-head"), mine = S.slides.filter((x) => x.g === s.g), k = mine.indexOf(s);
+  if (S.chapter !== s.g) {
+    S.chapter = s.g;
+    segs.replaceChildren(...mine.map(() => { const i = document.createElement("i"); i.append(document.createElement("b")); return i; }));
+    const [t, m] = head.children;
+    t.textContent = (zh() && s.g.title_zh) || s.g.title;
+    m.textContent = [(zh() && s.g.place_zh) || s.g.place, s.g.year].filter(Boolean).join(" · ");
+  }
+  [...segs.children].forEach((i, n) => i.toggleAttribute("data-done", n < k));
+  S.segFill = segs.children[k]?.firstElementChild ?? null;
 }
 
 function setPaused(p) {
@@ -304,9 +338,10 @@ document.addEventListener("visibilitychange", () => { if (S && document.visibili
 // full: go full screen at once (only from a click: a browser refuses it otherwise).
 export async function play({ slug = null, from = null, mode = null, photo = null, full = false } = {}) {
   const root = $("cin"); if (!root || S) return;
-  S = { seq: 0, pos: 0, drift: [], paused: false, from, base: "", mode: MODES.includes(mode) ? mode : savedMode(), path: location.pathname };
+  S = { seq: 0, pos: 0, drift: [], paused: false, from, base: "", mode: MODES.includes(mode) ? mode : savedMode(), path: location.pathname, story: phone.matches };
   address();
   root.hidden = false; root.removeAttribute("data-paused");
+  root.toggleAttribute("data-story", S.story);
   root.toggleAttribute("data-nofs", !canFs()); onFs();
   if (full) enterFs(); // still inside the click that asked for it
   document.body.dataset.cinema = "";
@@ -334,13 +369,14 @@ export function close({ animate = true } = {}) {
   const s = S, root = $("cin");
   S = null;
   if (location.pathname === s.path) history.replaceState(history.state, "", linkTo(false)); // not when Back has already left the page
-  s.run?.cancel(); clearTimeout(s.idle); clearTimeout(clickTimer);
+  s.run?.cancel(); clearTimeout(s.idle); clearTimeout(clickTimer); clearTimeout(touch?.hold); touch = null;
   s.lock?.release?.().catch?.(() => {});
   exitFs();
   const finish = () => {
     if (S) return; // started again meanwhile
-    root.hidden = true; root.removeAttribute("data-awake"); root.removeAttribute("data-paused");
-    $("cin-stage").replaceChildren(); $("cin-cap").getAnimations().forEach((a) => a.cancel());
+    root.hidden = true; for (const a of ["data-awake", "data-paused", "data-story", "data-holding"]) root.removeAttribute(a);
+    $("cin-stage").replaceChildren(); $("cin-stage").style.transform = ""; $("cin-segs").replaceChildren();
+    $("cin-cap").getAnimations().forEach((a) => a.cancel());
     delete document.body.dataset.cinema;
     if (s.from?.isConnected) s.from.focus({ preventScroll: true });
   };
@@ -379,12 +415,14 @@ document.addEventListener("keydown", (e) => {
 // On the picture itself: a click pauses or resumes and a double click switches full screen (the click waits a
 // moment to see whether a second one follows); on a touch screen a tap shows or hides the controls and a swipe
 // steps.
-let press = null, clickTimer = 0;
+let press = null, clickTimer = 0, touch = null;
 document.addEventListener("pointerdown", (e) => {
   if (!S || !$("cin").contains(e.target) || e.target.closest("button")) return;
+  if (S.story) return storyDown(e);
   press = { x: e.clientX, y: e.clientY, touch: e.pointerType !== "mouse" };
 });
 document.addEventListener("pointerup", (e) => {
+  if (S?.story) return storyUp(e);
   if (!S || !press) return;
   const p = press, dx = e.clientX - p.x, dy = e.clientY - p.y; press = null;
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { step(dx < 0 ? 1 : -1, true); wake(); return; }
@@ -393,7 +431,41 @@ document.addEventListener("pointerup", (e) => {
   if (clickTimer) { clearTimeout(clickTimer); clickTimer = 0; toggleFs(); return; }
   clickTimer = setTimeout(() => { clickTimer = 0; setPaused(!S?.paused); }, 240);
 });
-document.addEventListener("pointermove", (e) => { if (S && e.pointerType === "mouse") wake(); });
+document.addEventListener("pointermove", (e) => { if (S?.story) storyMove(e); else if (S && e.pointerType === "mouse") wake(); });
+document.addEventListener("pointercancel", (e) => { if (S?.story) storyUp(e, true); });
+document.addEventListener("contextmenu", (e) => { if (S?.story && $("cin").contains(e.target)) e.preventDefault(); }); // a long press pauses
+
+// A story by touch. Holding pauses and clears the screen until let go. A drag decides its way in the first few
+// pixels: down carries the story with the finger and closes it when far enough, sideways changes series. A tap
+// goes on, or back when on the left third.
+function storyDown(e) {
+  clearTimeout(touch?.hold);
+  touch = { id: e.pointerId, x: e.clientX, y: e.clientY, way: null, holding: false };
+  touch.hold = setTimeout(() => {
+    if (!touch || touch.way) return;
+    touch.holding = true; $("cin").setAttribute("data-holding", ""); setPaused(true);
+  }, 220);
+}
+function storyMove(e) {
+  if (!touch || e.pointerId !== touch.id || touch.holding) return;
+  const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+  if (!touch.way && Math.hypot(dx, dy) > 10) { touch.way = Math.abs(dy) > Math.abs(dx) ? "y" : "x"; clearTimeout(touch.hold); }
+  if (touch.way === "y" && !calm()) $("cin-stage").style.transform = `translateY(${Math.max(0, dy)}px) scale(${1 - Math.min(Math.max(0, dy) / innerHeight, 1) * .12})`;
+}
+function storyUp(e, cancelled = false) {
+  if (!touch || e.pointerId !== touch.id) return;
+  const t = touch, dx = e.clientX - t.x, dy = e.clientY - t.y, stage = $("cin-stage");
+  touch = null; clearTimeout(t.hold);
+  const back = () => {
+    const was = getComputedStyle(stage).transform; stage.style.transform = "";
+    if (was && was !== "none") stage.animate([{ transform: was }, { transform: "none" }], { duration: 280, easing: EASE });
+  };
+  if (t.holding) { $("cin").removeAttribute("data-holding"); setPaused(false); return; }
+  if (cancelled) return back();
+  if (t.way === "y") return dy > 110 ? close() : back();
+  if (t.way === "x") return Math.abs(dx) > 50 ? jump(dx < 0 ? 1 : -1) : undefined;
+  step(t.x < innerWidth * .3 ? -1 : 1, true);
+}
 // The stylesheet already scales the photograph with the window; once the window has settled, a sharper file is
 // fetched if it now needs one, and portrait pairs come or go with the window's shape.
 let resizeTimer = 0;
