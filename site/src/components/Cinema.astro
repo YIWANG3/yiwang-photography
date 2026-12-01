@@ -7,13 +7,16 @@ import Icon from "./Icon.astro";
   <div class="cin-stage" id="cin-stage" aria-live="off"></div>
   <div class="cin-cap" id="cin-cap" aria-live="polite"><span class="t"></span><span class="d"></span></div>
   <div class="cin-progress" aria-hidden="true"><i id="cin-bar"></i></div>
+  <div class="cin-toast" id="cin-toast" role="status" aria-live="polite"></div>
   <div class="cin-ctl cin-top">
+    <button type="button" class="ib" data-cin="link" aria-label="Copy a link to this slideshow" data-zh-aria-label="复制放映链接"><Icon name="link" size={17} /></button>
     <button type="button" class="ib" data-cin="close" aria-label="Close" data-zh-aria-label="关闭"><Icon name="close" size={18} /></button>
   </div>
   <div class="cin-ctl cin-bottom">
-    <button type="button" class="ib cin-mode" data-cin="mode" aria-label="Fill the window" data-zh-aria-label="铺满画面"><Icon name="fill" size={18} class="ic-fill" /><Icon name="fit" size={18} class="ic-fit" /></button>
+    <button type="button" class="ib cin-mode" data-cin="mode" aria-label="Fill the window (C)" data-zh-aria-label="铺满画面 (C)"><Icon name="fill" size={18} class="ic-fill" /><Icon name="fit" size={18} class="ic-fit" /></button>
     <button type="button" class="ib" data-cin="prev" aria-label="Previous" data-zh-aria-label="上一张"><Icon name="arrowLeft" size={18} /></button>
     <button type="button" class="ib cin-toggle" data-cin="toggle" aria-label="Pause" data-zh-aria-label="暂停"><Icon name="pause" size={18} class="ic-pause" /><Icon name="play" size={18} class="ic-play" /></button>
     <button type="button" class="ib" data-cin="next" aria-label="Next" data-zh-aria-label="下一张"><Icon name="arrowRight" size={18} /></button>
+    <button type="button" class="ib cin-fs" data-cin="fs" aria-label="Full screen (F)" data-zh-aria-label="全屏 (F)"><Icon name="expand" size={18} class="ic-expand" /><Icon name="collapse" size={18} class="ic-collapse" /></button>
   </div>
 </div>

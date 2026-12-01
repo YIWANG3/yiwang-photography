@@ -4,14 +4,22 @@
 //   same picture, enlarged, blurred and dimmed, fills the rest of the window, so nothing is ever framed by dead
 //   black. Photographs drift very slowly while they are shown. Light series cross-fade from one photograph to
 //   the next; dark ones go down to black and come back up.
-//   Started from a series it plays that series and carries on into the next ones; started from the index it
-//   plays every series in a shuffled order. It goes on until it is closed.
-// Two ways to show a photograph, switched in the controls (or with F) and remembered: fit, the whole photograph
-// over its own blurred light; fill, cropped from the centre to cover the window edge to edge (a pair of
-// portraits takes half each).
+//   Started from a series it plays that series and carries on into the next ones; started from a photograph in
+//   the viewer it begins there; started from the index or the home page it plays every series in a shuffled
+//   order. It goes on until it is closed.
+// Two ways to show a photograph, switched in the controls (or with C) and remembered: fit (the default), the
+// whole photograph over its own blurred light; fill, cropped from the centre to cover the window edge to edge (a
+// pair of portraits takes half each). A photograph is only ever scaled evenly and cropped, never stretched.
+// Its size is the stylesheet's, worked out from the window, so when the window changes (going full screen) the
+// photograph scales with it smoothly, as a video would, instead of being resized in a jump.
+// Full screen, as a video player does it: Play goes full screen at once; the button at the end of the controls,
+// F, or a double click switch it; Escape first leaves full screen, then closes.
+// A link starts it: ?play on a series page plays that series, anywhere else every series, whole photographs over
+// their blurred light; ?play=fill fills the window instead. The link decides, not what the viewer chose last
+// time. A browser goes full screen only when asked by a click or a key, so a link says how. While it plays the
+// address is that link (copy it from the address bar, or with the link button); closing it takes ?play away.
 // Controls appear when the pointer moves and go again when it rests; the caption keeps its own time and does
-// not follow the pointer. Space pauses, arrows step, Escape closes. With reduced motion nothing drifts;
-// photographs still fade.
+// not follow the pointer. Space pauses, arrows step. With reduced motion nothing drifts; photographs still fade.
 import { previewSize } from "./lightbox-image.js";
 import { pageLang } from "../i18n/ui.js";
 import { calm } from "./motion.js";
@@ -74,7 +82,7 @@ function rung(it, box) {
 
 function build(s) {
   const el = document.createElement("div");
-  el.className = "cin-slide"; el.dataset.tone = s.g.tone || "light";
+  el.className = "cin-slide"; el.dataset.tone = s.g.tone || "light"; el.dataset.mode = S.mode; // kept while it leaves, whatever comes next
   const lead = s.items[0];
   const amb = new Image(); amb.className = "cin-amb"; amb.alt = ""; amb.decoding = "async"; amb.src = url(lead, lead.sizes[0]);
   const frame = document.createElement("div"); frame.className = "cin-frame";
@@ -87,14 +95,21 @@ function build(s) {
   fit(el, s, true);
   return el;
 }
-// Sizes the photographs to the window; on the first fit (or when the window has grown) it also picks the file.
-function fit(el, s, pickFile = false) {
-  const { gap, pad, sizes } = boxes(s.items), frame = el.querySelector(".cin-frame");
-  frame.style.gap = `${gap}px`; el.style.paddingBottom = `${pad}px`;
+// Gives the stylesheet the photographs' shapes (it sizes them from the window: .cin-slide[data-mode]) and picks
+// the file. On the first fit it sets the file; later (the window has grown) a sharper one replaces it once it is
+// ready, so the picture never blanks.
+function fit(el, s, first = false) {
+  const { sizes } = boxes(s.items), frame = el.querySelector(".cin-frame");
+  frame.style.setProperty("--n", String(s.items.length));
+  frame.style.setProperty("--sum", s.items.reduce((a, it) => a + it.w / it.h, 0).toFixed(5));
   [...frame.children].forEach((img, k) => {
-    const box = sizes[k], it = s.items[k], need = rung(it, box);
-    Object.assign(img.style, { width: `${box.width}px`, height: `${box.height}px` });
-    if (pickFile || need > Number(img.dataset.size || 0)) { img.dataset.size = String(need); img.src = url(it, need); }
+    const it = s.items[k], need = rung(it, sizes[k]);
+    img.style.setProperty("--ar", (it.w / it.h).toFixed(5));
+    if (first) { img.dataset.size = String(need); img.src = url(it, need); return; }
+    if (need <= Number(img.dataset.size || 0)) return;
+    img.dataset.size = String(need);
+    const sharper = new Image(); sharper.src = url(it, need);
+    sharper.decode().then(() => { if (img.dataset.size === String(need)) img.src = sharper.src; }, () => {});
   });
 }
 function ready(el) {
@@ -121,13 +136,14 @@ async function present(s, { quick = false } = {}) {
   S.el = el; S.slide = s; S.drift = [];
   const dip = !quick && !first && s.g.tone === "dark";
   const fadeIn = quick || calm() ? FADE.quick : first ? FADE.in : dip ? FADE.in : FADE.cross, delay = dip ? FADE.out * .85 : 0;
+  const arrive = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeIn, delay, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "backwards" });
   if (old) {
     for (const o of stage.querySelectorAll(".cin-slide")) if (o !== el && o !== old) o.remove(); // a slide still leaving from before
-    const away = dip ? old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE.out, easing: "ease-in", fill: "forwards" }) : null;
+    if (dip) old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE.out, easing: "ease-in", fill: "forwards" });
+    // Gone only once the new one is fully in, so there is never a moment with nothing on screen.
     const gone = () => { if (old !== S?.el) old.remove(); };
-    if (away) away.finished.then(gone, gone); else setTimeout(gone, fadeIn + 50);
+    arrive.finished.then(gone, gone);
   }
-  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeIn, delay, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "backwards" });
   drift(el, s, delay);
   caption(s, delay);
   schedule(holdOf(s) + delay);
@@ -191,14 +207,50 @@ function setPaused(p) {
 function setMode(mode) {
   if (!S || !MODES.includes(mode)) return;
   S.mode = mode;
-  try { localStorage.setItem("cinema-mode", mode); } catch {}
+  try { localStorage.setItem("slideshow-mode", mode); } catch {}
   const root = $("cin");
   root.dataset.mode = mode;
-  label(root.querySelector('[data-cin="mode"]'), mode === "fill" ? "Show the whole photograph" : "Fill the window", mode === "fill" ? "完整显示" : "铺满画面");
+  label(root.querySelector('[data-cin="mode"]'), mode === "fill" ? "Show the whole photograph (C)" : "Fill the window (C)", mode === "fill" ? "完整显示 (C)" : "铺满画面 (C)");
+  address();
   if (S.slide) present(S.slide, { quick: true });
 }
+
+// --- The link to the show: this page with ?play (and =fill when that is how it is shown). Other parameters stay;
+// a photograph's #id does not, since the show starts from the beginning.
+function linkTo(on) {
+  const q = new URLSearchParams(location.search);
+  q.delete("play");
+  let search = q.toString();
+  if (on) search = (search ? `${search}&` : "") + (S?.mode === "fill" ? "play=fill" : "play");
+  return location.pathname + (search ? `?${search}` : "");
+}
+function address() { if (S) history.replaceState(history.state, "", linkTo(true)); }
+async function share() {
+  const url = location.origin + linkTo(true), title = document.title;
+  if (navigator.share && matchMedia("(hover: none)").matches) { try { await navigator.share({ title, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+  let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; } catch {}
+  toast(ok ? (zh() ? "链接已复制" : "Link copied") : url);
+}
+let toastTimer = 0;
+function toast(text, length = 1800) {
+  const el = $("cin-toast"); if (!el) return;
+  el.textContent = text; el.setAttribute("data-on", "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.removeAttribute("data-on"), length);
+}
+// Arriving at a link with ?play: the show starts at once, with this series if the page is one. Full screen
+// needs a click or a key first, so it says how.
+function fromAddress() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("play") || S) return;
+  const own = document.querySelector('main [data-cinema-play]:not([data-cinema-play=""])');
+  play({ slug: own?.dataset.cinemaPlay || null, from: own, mode: q.get("play") === "fill" ? "fill" : "fit" });
+  if (canFs() && matchMedia("(hover: hover)").matches) setTimeout(() => { if (S && !fsElement()) toast(zh() ? "按 F 或双击画面进入全屏" : "Press F or double-click for full screen", 3200); }, 900);
+}
+document.addEventListener("astro:page-load", fromAddress);
+document.addEventListener("cinema:play", (e) => play({ full: true, ...(e.detail ?? {}) })); // the viewer's play button: a click
 function savedMode() {
-  try { const m = localStorage.getItem("cinema-mode"); if (MODES.includes(m)) return m; } catch {}
+  try { const m = localStorage.getItem("slideshow-mode"); if (MODES.includes(m)) return m; } catch {}
   return "fit";
 }
 // A button whose name changes: both languages are kept, as the layout's language switch expects.
@@ -222,6 +274,26 @@ function wake() {
 }
 function sleep() { clearTimeout(S?.idle); $("cin")?.removeAttribute("data-awake"); }
 
+// --- Full screen. Leaving it (Escape, or the browser's own way) keeps the show playing in the window.
+const fsElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+const canFs = () => { const el = $("cin"); return !!(el?.requestFullscreen || el?.webkitRequestFullscreen); };
+function enterFs() {
+  const el = $("cin"), req = el?.requestFullscreen ?? el?.webkitRequestFullscreen;
+  try { const p = req?.call(el, { navigationUI: "hide" }); p?.catch?.(() => {}); } catch {}
+}
+function exitFs() {
+  const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
+  if (fsElement()) { try { const p = exit?.call(document); p?.catch?.(() => {}); } catch {} }
+}
+function toggleFs() { if (fsElement()) exitFs(); else enterFs(); }
+function onFs() {
+  const on = !!fsElement(), root = $("cin");
+  root?.toggleAttribute("data-fs", on);
+  label(root?.querySelector('[data-cin="fs"]'), on ? "Exit full screen (F)" : "Full screen (F)", on ? "退出全屏 (F)" : "全屏 (F)");
+}
+document.addEventListener("fullscreenchange", onFs);
+document.addEventListener("webkitfullscreenchange", onFs);
+
 // --- Keeping the screen on while it plays.
 async function keepAwake() {
   try { if (S && navigator.wakeLock && document.visibilityState === "visible") S.lock = await navigator.wakeLock.request("screen"); } catch {}
@@ -229,34 +301,42 @@ async function keepAwake() {
 document.addEventListener("visibilitychange", () => { if (S && document.visibilityState === "visible") keepAwake(); });
 
 // --- Starting and stopping.
-export async function play({ slug = null, from = null } = {}) {
+// full: go full screen at once (only from a click: a browser refuses it otherwise).
+export async function play({ slug = null, from = null, mode = null, photo = null, full = false } = {}) {
   const root = $("cin"); if (!root || S) return;
-  S = { seq: 0, pos: 0, drift: [], paused: false, from, base: "", mode: savedMode() };
+  S = { seq: 0, pos: 0, drift: [], paused: false, from, base: "", mode: MODES.includes(mode) ? mode : savedMode(), path: location.pathname };
+  address();
   root.hidden = false; root.removeAttribute("data-paused");
+  root.toggleAttribute("data-nofs", !canFs()); onFs();
+  if (full) enterFs(); // still inside the click that asked for it
   document.body.dataset.cinema = "";
   root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: "ease-out" });
   label(root.querySelector('[data-cin="toggle"]'), "Pause", "暂停");
   root.dataset.mode = S.mode;
-  label(root.querySelector('[data-cin="mode"]'), S.mode === "fill" ? "Show the whole photograph" : "Fill the window", S.mode === "fill" ? "完整显示" : "铺满画面");
+  label(root.querySelector('[data-cin="mode"]'), S.mode === "fill" ? "Show the whole photograph (C)" : "Fill the window (C)", S.mode === "fill" ? "完整显示 (C)" : "铺满画面 (C)");
   root.focus({ preventScroll: true });
   keepAwake(); wake();
   let d;
   try { d = await load(); } catch { close(); return; }
   if (!S) return; // closed while loading
   let series = d.series;
-  const at = slug ? series.findIndex((g) => g.slug === slug) : -1;
+  // From a photograph (the viewer's play button): its series first, opened at it.
+  const at = photo ? series.findIndex((g) => g.items.some((it) => it.id === photo)) : slug ? series.findIndex((g) => g.slug === slug) : -1;
   if (at >= 0) series = [...series.slice(at), ...series.slice(0, at)];
   else { series = [...series]; for (let i = series.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [series[i], series[j]] = [series[j], series[i]]; } }
   Object.assign(S, { base: d.base, series, pairs: wide(), slides: slidesFor(series, wide()), pos: 0 });
-  present(S.slides[0]);
+  if (photo) S.pos = Math.max(0, S.slides.findIndex((x) => x.items.some((it) => it.id === photo)));
+  present(S.slides[S.pos]);
 }
 
 export function close({ animate = true } = {}) {
   if (!S) return;
   const s = S, root = $("cin");
   S = null;
-  s.run?.cancel(); clearTimeout(s.idle);
+  if (location.pathname === s.path) history.replaceState(history.state, "", linkTo(false)); // not when Back has already left the page
+  s.run?.cancel(); clearTimeout(s.idle); clearTimeout(clickTimer);
   s.lock?.release?.().catch?.(() => {});
+  exitFs();
   const finish = () => {
     if (S) return; // started again meanwhile
     root.hidden = true; root.removeAttribute("data-awake"); root.removeAttribute("data-paused");
@@ -272,7 +352,7 @@ export function close({ animate = true } = {}) {
 // --- Input.
 document.addEventListener("click", (e) => {
   const start = e.target.closest("[data-cinema-play]");
-  if (start) { e.preventDefault(); play({ slug: start.dataset.cinemaPlay || null, from: start }); return; }
+  if (start) { e.preventDefault(); play({ slug: start.dataset.cinemaPlay || null, from: start, full: true }); return; }
   if (!S) return;
   const btn = e.target.closest("#cin [data-cin]");
   if (!btn) return;
@@ -282,19 +362,24 @@ document.addEventListener("click", (e) => {
   else if (what === "prev") step(-1, true);
   else if (what === "next") step(1, true);
   else if (what === "mode") setMode(S.mode === "fill" ? "fit" : "fill");
+  else if (what === "link") share();
+  else if (what === "fs") toggleFs();
   wake();
 });
 document.addEventListener("keydown", (e) => {
-  if (!S) return;
-  if (e.key === "Escape") { e.preventDefault(); close(); }
-  else if (e.key === " " || e.key === "k") { if (e.target.closest?.("button") && e.key === " ") return; e.preventDefault(); setPaused(!S.paused); }
-  else if (e.key === "ArrowRight") { e.preventDefault(); step(1, true); wake(); }
-  else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1, true); wake(); }
-  else if (e.key === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); setMode(S.mode === "fill" ? "fit" : "fill"); }
+  if (!S || e.metaKey || e.ctrlKey || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (key === "escape") { e.preventDefault(); if (fsElement()) exitFs(); else close(); }
+  else if (key === " " || key === "k") { if (e.target.closest?.("button") && key === " ") return; e.preventDefault(); setPaused(!S.paused); }
+  else if (key === "arrowright") { e.preventDefault(); step(1, true); wake(); }
+  else if (key === "arrowleft") { e.preventDefault(); step(-1, true); wake(); }
+  else if (key === "f") { e.preventDefault(); toggleFs(); }
+  else if (key === "c") { e.preventDefault(); setMode(S.mode === "fill" ? "fit" : "fill"); }
 });
-// On the picture itself: a click pauses or resumes; on a touch screen a tap shows or hides the controls and a
-// swipe steps.
-let press = null;
+// On the picture itself: a click pauses or resumes and a double click switches full screen (the click waits a
+// moment to see whether a second one follows); on a touch screen a tap shows or hides the controls and a swipe
+// steps.
+let press = null, clickTimer = 0;
 document.addEventListener("pointerdown", (e) => {
   if (!S || !$("cin").contains(e.target) || e.target.closest("button")) return;
   press = { x: e.clientX, y: e.clientY, touch: e.pointerType !== "mouse" };
@@ -304,12 +389,16 @@ document.addEventListener("pointerup", (e) => {
   const p = press, dx = e.clientX - p.x, dy = e.clientY - p.y; press = null;
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { step(dx < 0 ? 1 : -1, true); wake(); return; }
   if (Math.hypot(dx, dy) > 10) return;
-  if (!p.touch) setPaused(!S.paused);
-  else if ($("cin").hasAttribute("data-awake")) sleep();
-  else wake();
+  if (p.touch) { if ($("cin").hasAttribute("data-awake")) sleep(); else wake(); return; }
+  if (clickTimer) { clearTimeout(clickTimer); clickTimer = 0; toggleFs(); return; }
+  clickTimer = setTimeout(() => { clickTimer = 0; setPaused(!S?.paused); }, 240);
 });
 document.addEventListener("pointermove", (e) => { if (S && e.pointerType === "mouse") wake(); });
-window.addEventListener("resize", () => {
+// The stylesheet already scales the photograph with the window; once the window has settled, a sharper file is
+// fetched if it now needs one, and portrait pairs come or go with the window's shape.
+let resizeTimer = 0;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(settle, 220); });
+function settle() {
   if (!S?.slides) return;
   if (wide() !== S.pairs) { // portrait pairs come and go with the window's shape; stay on the same photograph
     const id = S.slide?.items[0].id;
@@ -318,6 +407,6 @@ window.addEventListener("resize", () => {
     if (at >= 0) { S.pos = at; if (S.slide && S.slide.items.length !== S.slides[at].items.length) { present(S.slides[at], { quick: true }); return; } S.slide = S.slides[at]; }
   }
   if (S.el && S.slide) fit(S.el, S.slide);
-});
+}
 // Leaving the page (Back while it plays) ends the show at once.
 document.addEventListener("astro:before-swap", () => close({ animate: false }));

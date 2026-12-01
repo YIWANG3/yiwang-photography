@@ -40,7 +40,6 @@ const pic = (it: any) => {
     <p class="meta"><L en={`Series of ${g.count}`} zh={`共 ${g.count} 张`} />{year ? ` · ${year}` : ""}</p>
     {g.gear.length > 0 && <p class="gear">{g.gear.map((s) => <span>{s}</span>)}</p>}
     {description && <p class="desc"><L en={description} zh={zhDescription} /></p>}
-    <button type="button" class="play" data-cinema-play={g.slug}><Icon name="play" size={11} /><L en="Play" zh="播放" /></button>
   </header>
 
   <div class="flow" id="flow">
@@ -68,6 +67,7 @@ const pic = (it: any) => {
     <a class="next" href={next ? `/${next.slug}/` : "/"}><span><span class="k"><L en="Next" zh="下一组" /></span><span>{next ? <L en={next.title} zh={tr(next, "title", "zh")} /> : <L en="All series" zh="全部系列" />}</span></span></a>
   </nav>
 
+  <button type="button" class="play-float" data-cinema-play={g.slug} aria-label="Play this series" data-zh-aria-label="放映这组"><Icon name="play" size={13} /><L en="Play" zh="播放" /></button>
   <Lightbox />
   <script>
     import "../scripts/lightbox.js";

@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import Pic from "../components/Pic.astro";
 import L from "../components/L.astro";
+import Icon from "../components/Icon.astro";
 import { galleries, itemById, yearOf } from "../lib/data.js";
 import { tr } from "../i18n/ui.js";
 ---
@@ -19,4 +20,5 @@ import { tr } from "../i18n/ui.js";
       );
     })}
   </div>
+  <button type="button" class="play-float" data-cinema-play aria-label="Play every series" data-zh-aria-label="放映全部"><Icon name="play" size={13} /><L en="Play" zh="播放" /></button>
 </Base>

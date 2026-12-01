@@ -16,7 +16,7 @@ const previewFor = (it) => { const v = viewport(); return previewSize(it, v.widt
 // Motion (the rules are in motion.js). The photograph travels between its place on the page and the viewer;
 // everything else only fades.
 const live = new Set();
-const chrome = () => [...els().root.querySelectorAll(".bar, .close, .zoom")];
+const chrome = () => [...els().root.querySelectorAll(".bar, .close, .zoom, .lb-play")];
 function run(el, frames, length, { then } = {}) {
   const a = el.animate(frames, { duration: typeof length === "number" ? length : ms(length), easing: ease(), fill: "both" });
   live.add(a);
@@ -251,6 +251,13 @@ document.addEventListener("click", (e) => {
   if (!state || !els().root.contains(e.target)) return;
   const nav = e.target.closest("[data-lb-nav]"); if (nav) { show(state.cur + Number(nav.dataset.lbNav)); return; }
   if (e.target.closest("[data-lb-zoom]")) { zoomAt(state.zoom > 1.01 ? 1 : 2, undefined, undefined, true); return; }
+  // From here to the slideshow (scripts/cinema.js), starting with this photograph; the viewer steps aside under it.
+  if (e.target.closest("[data-lb-play]")) {
+    const it = current();
+    closeLightbox({ animate: false });
+    document.dispatchEvent(new CustomEvent("cinema:play", { detail: { photo: it.id, from: it.el } }));
+    return;
+  }
   if (e.target.closest("[data-lb-close]") || e.target === els().root) closeLightbox();
 });
 document.addEventListener("dblclick", (e) => {

@@ -193,6 +193,8 @@ img[loading] { opacity: 1; }
 .lb[data-zoomed] .lb-stage, .lb[data-zoomed] img { cursor: grab; }
 .lb[data-dragging] .lb-stage, .lb[data-dragging] img { cursor: grabbing; }
 .lb .zoom { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: 56px; z-index: 5; }
+.lb .lb-play { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: 100px; z-index: 5; }
+.lb[data-zoomed] .lb-play { display: none; }
 .lb .zoom svg { grid-area: 1 / 1; }
 .lb .ic-zoom-out, .lb[data-zoomed] .ic-zoom-in { display: none; }
 .lb[data-zoomed] .ic-zoom-out { display: block; }
@@ -263,7 +265,11 @@ main:has(.map-page) { padding: 0; }
 
 /* Slideshow (scripts/cinema.js): black, whatever the theme; the photograph and its own light fill the window. */
 body[data-cinema] { overflow: hidden; }
-.cin { position: fixed; inset: 0; z-index: 70; background: #000; color: #e8e8e8; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; outline: none; }
+.cin { position: fixed; inset: 0; z-index: 70; background: #000; color: #e8e8e8; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; outline: none;
+  /* The photographs are sized from the slideshow's own box (cq units), so they follow it as it changes. */
+  container-type: size; --m: max(20px, 4.5cqmin); --cap: max(36px, 4.5cqh); --gap: max(12px, 1.2cqw); }
+@media (max-width: 640px) { .cin { --cap: 0px; } }
+.cin:fullscreen { width: 100%; height: 100%; }
 .cin[hidden] { display: none; }
 .cin:not([data-awake]):not([data-paused]) { cursor: none; }
 .cin-stage { position: absolute; inset: 0; }
@@ -272,7 +278,15 @@ body[data-cinema] { overflow: hidden; }
 .cin-amb { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; transform: scale(1.2); filter: blur(60px) saturate(1.35) brightness(.52); }
 .cin-slide[data-tone="dark"] .cin-amb { filter: blur(60px) saturate(1.25) brightness(.4); }
 .cin-frame { position: relative; display: flex; align-items: center; justify-content: center; will-change: transform; }
-.cin-ph { flex: none; max-width: none; box-shadow: 0 30px 80px rgba(0, 0, 0, .5), 0 2px 10px rgba(0, 0, 0, .3); }
+/* Scaled evenly, never stretched: in fit its box has the photograph's own shape (--ar), in fill the photograph is
+   cropped to its box. Fit: inside the margin, above the caption's strip; a pair shares one height (--sum: their
+   shapes added up). Fill: the whole box, split between a pair. */
+.cin-ph { flex: none; max-width: none; object-fit: cover; box-shadow: 0 30px 80px rgba(0, 0, 0, .5), 0 2px 10px rgba(0, 0, 0, .3); }
+.cin-slide[data-mode="fit"] { padding-bottom: var(--cap); }
+.cin-slide[data-mode="fit"] .cin-frame { gap: var(--gap); }
+.cin-slide[data-mode="fit"] .cin-ph { width: auto; aspect-ratio: var(--ar); height: min(calc(100cqh - 2 * var(--m) - var(--cap)), calc((100cqw - 2 * var(--m) - var(--gap) * (var(--n) - 1)) / var(--sum))); }
+.cin-slide[data-mode="fill"] .cin-frame { gap: 2px; }
+.cin-slide[data-mode="fill"] .cin-ph { width: calc((100cqw - 2px * (var(--n) - 1)) / var(--n)); height: 100cqh; }
 .cin-cap { position: absolute; z-index: 3; left: clamp(20px, 3vw, 44px); bottom: clamp(20px, 3.2vh, 38px); display: grid; gap: 3px; max-width: calc(100% - 240px); font-size: 13px; font-weight: 300; color: rgba(255, 255, 255, .68); font-variant-numeric: tabular-nums; text-shadow: 0 1px 12px rgba(0, 0, 0, .7); opacity: 0; pointer-events: none; }
 .cin-cap .t { color: #fff; font-weight: 400; font-size: 14px; }
 .cin-progress { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255, 255, 255, .07); pointer-events: none; }
@@ -280,6 +294,8 @@ body[data-cinema] { overflow: hidden; }
 .cin-ctl { position: absolute; z-index: 4; display: flex; gap: 6px; opacity: 0; pointer-events: none; transition: opacity var(--t-base) var(--ease); }
 .cin[data-awake] .cin-ctl, .cin[data-paused] .cin-ctl { opacity: 1; pointer-events: auto; }
 .cin-top { top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; }
+.cin-toast { position: absolute; z-index: 5; top: calc(22px + env(safe-area-inset-top, 0px)); right: 120px; max-width: min(520px, calc(100% - 140px)); padding: 6px 12px; border-radius: 999px; font-size: 12px; color: #fff; background: rgba(0, 0, 0, .45); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow-wrap: anywhere; opacity: 0; transform: translateY(-4px); transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease); pointer-events: none; }
+.cin-toast[data-on] { opacity: 1; transform: none; }
 .cin-bottom { right: clamp(16px, 2.6vw, 36px); bottom: calc(clamp(16px, 2.8vh, 32px) + env(safe-area-inset-bottom, 0px)); }
 .cin .ib { width: 42px; height: 42px; border-radius: 50%; display: inline-grid; place-items: center; color: rgba(255, 255, 255, .82); background: rgba(0, 0, 0, .28); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: color var(--t-quick), background-color var(--t-quick); }
 .cin .ib:hover { color: #fff; background: rgba(255, 255, 255, .16); }
@@ -287,17 +303,27 @@ body[data-cinema] { overflow: hidden; }
 .cin .ic-play, .cin[data-paused] .ic-pause { display: none; }
 .cin[data-paused] .ic-play { display: block; }
 .cin .cin-mode { margin-right: 10px; }
+.cin .cin-fs { margin-left: 10px; }
+.cin .ic-collapse, .cin[data-fs] .ic-expand { display: none; }
+.cin[data-fs] .ic-collapse { display: block; }
+.cin[data-nofs] .cin-fs { display: none; }
 .cin .ic-fit, .cin[data-mode="fill"] .ic-fill { display: none; }
 .cin[data-mode="fill"] .ic-fit { display: block; }
-/* Fill: the photograph is the window, cropped from the centre; a soft shade at the bottom keeps the caption legible. */
-.cin[data-mode="fill"] .cin-amb { display: none; }
-.cin[data-mode="fill"] .cin-ph { object-fit: cover; box-shadow: none; }
+/* Fill: the photograph is the window, cropped from the centre; a soft shade at the bottom keeps the caption legible.
+   Keyed on each slide, so the one leaving keeps its own look while the next fades in over it. */
+.cin-slide[data-mode="fill"] .cin-amb { display: none; }
+.cin-slide[data-mode="fill"] .cin-ph { box-shadow: none; }
 .cin[data-mode="fill"]::after { content: ""; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 22vh; background: linear-gradient(transparent, rgba(0, 0, 0, .38)); pointer-events: none; }
 @media (max-width: 640px) { .cin-cap { max-width: calc(100% - 40px); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } .cin-bottom { left: 50%; right: auto; translate: -50% 0; } }
 
-/* Where a slideshow starts: under a series' heading, and in the index. */
-.play { display: inline-flex; align-items: center; gap: 7px; width: max-content; margin-top: 12px; padding: 5px 13px 5px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; letter-spacing: .04em; color: var(--muted); transition: color var(--t-quick), border-color var(--t-quick), background-color var(--t-quick); }
-.play:hover { color: var(--fg); border-color: color-mix(in srgb, var(--fg) 35%, transparent); background: var(--hover); }
+/* Where a slideshow starts: a button floating over the page (series pages and home), the index, and the viewer. */
+.play-float { position: fixed; z-index: 15; right: var(--gutter); bottom: calc(clamp(18px, 3vh, 32px) + env(safe-area-inset-bottom, 0px)); display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 17px 0 15px; border-radius: 999px; font-size: 13px; letter-spacing: .03em;
+  color: var(--fg); background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent); box-shadow: 0 8px 28px rgba(0, 0, 0, .16);
+  transition: transform var(--t-quick) var(--ease), background-color var(--t-quick), box-shadow var(--t-quick); animation: float-in var(--t-enter) var(--ease) .35s backwards; }
+.play-float:hover { background: color-mix(in srgb, var(--bg) 92%, transparent); box-shadow: 0 10px 32px rgba(0, 0, 0, .22); transform: translateY(-1px); }
+.play-float:active { transform: scale(.97); }
+@keyframes float-in { from { opacity: 0; transform: translateY(10px); } }
+body[data-lb-open] .play-float, body[data-cinema] .play-float { visibility: hidden; }
 .pages .play-all { text-align: left; width: max-content; letter-spacing: inherit; transition: color var(--t-quick); }
 .pages .play-all:hover { color: var(--fg); }
 
