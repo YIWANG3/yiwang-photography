@@ -230,8 +230,10 @@ export function closeLightbox({ restoreUrl = true, animate = true } = {}) {
   if (to) lift(it.el);
   const length = to ? ms("move") * .8 : ms("base") * .8; // the way out is a little quicker than the way in
   run(img, [start, to ? { transform: over(to, fit), opacity: 1 } : { transform: start.transform, opacity: 0 }], length, { then: () => closing?.finish === finish && finish() });
-  run(bg, [{ opacity: dim }, { opacity: 0 }], length);
-  for (const [el, o] of faded) run(el, [{ opacity: o }, { opacity: 0 }], "quick");
+  // What fades out stays out: a finished animation is dropped (run), so without this the bar and the black would
+  // come back for the rest of the way out, the bar fading quicker than the photograph travels. finish() clears it.
+  bg.style.opacity = "0"; run(bg, [{ opacity: dim }, { opacity: 0 }], length);
+  for (const [el, o] of faded) { el.style.opacity = "0"; run(el, [{ opacity: o }, { opacity: 0 }], "quick"); }
 }
 
 export function itemFromImg(el) {
