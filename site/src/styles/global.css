@@ -281,7 +281,7 @@ main:has(.map-page) { padding: 0; }
 /* One page giving way to the next, and light giving way to dark, are the same plain fade. */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--t-base) !important; animation-timing-function: var(--ease) !important; }
 /* What arrives with motion stays unseen until the script starts it (<html data-pre>, set in the head). */
-:root[data-pre] :is(main .series-head > *, main .page-title, main .fig, main .cover, main .grid > *) { opacity: 0; }
+:root[data-pre] :is(main .series-head > *, main .page-title, main .fig, main .fig > *, main .cover, main .grid > *) { opacity: 0; } /* .fig > *: the figure's own opacity belongs to its focus on scroll */
 
 /* Slideshow (scripts/cinema.js): black, whatever the theme; the photograph and its own light fill the window. */
 body[data-cinema] { overflow: hidden; }
@@ -430,3 +430,12 @@ gmp-advanced-marker:focus-visible .pm { box-shadow: 0 0 0 3px var(--fg), 0 3px 1
    could do this instead; until there is one, this does. Satellite is left as it is. */
 :root[data-theme="light"] .map-page:not([data-map-type="hybrid"]) .gm-style canvas { filter: saturate(.42) sepia(.12) brightness(1.03) contrast(.96); }
 :root[data-theme="dark"] .map-page:not([data-map-type="hybrid"]) .gm-style canvas { filter: saturate(.5) brightness(.92); }
+
+/* Between the photographs and the map: "On the map" in a series' heading, Play in the map's panel. */
+.series-head .meta a.on-map { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); transition: color var(--t-quick), text-decoration-color var(--t-quick); }
+.series-head .meta a.on-map:hover { color: var(--fg); text-decoration-color: currentColor; }
+.map-panel-ctl { display: inline-flex; align-items: center; gap: 8px; }
+.map-play { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px 0 9px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; color: var(--muted); transition: color var(--t-quick), border-color var(--t-quick), background-color var(--t-quick); }
+.map-play:hover { color: var(--fg); border-color: color-mix(in srgb, var(--fg) 35%, transparent); background: var(--hover); }
+.map-play[hidden] { display: none; }
+.cin[data-nolink] [data-cin="link"] { display: none; }

@@ -21,7 +21,11 @@ function enter() {
   }, { rootMargin: "0px 0px -6% 0px" });
   for (const el of document.querySelectorAll("main .fig, main .cover, main .grid > *")) {
     if (el.querySelector("[data-flown]")) continue; // it has just travelled here
-    if (onScreen(el)) arrive(el, STEP * Math.min(n++, 10));
+    // A photograph in a series arrives inside its figure (the picture, then its caption), so the arrival and the
+    // figure's own focus on scroll add up rather than take turns: one lower down the window comes up straight to
+    // its dimmer, smaller state instead of arriving full and then falling back.
+    const parts = scrollDriven && el.matches(".fig") ? [...el.children] : [el];
+    if (onScreen(el)) { for (const p of parts) arrive(p, STEP * Math.min(n, 10)); n++; }
     else if (scrollDriven && el.matches(".fig")) continue;
     else { el.setAttribute("data-rv", ""); watcher.observe(el); }
   }
