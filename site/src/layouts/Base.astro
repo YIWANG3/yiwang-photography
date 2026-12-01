@@ -4,7 +4,7 @@ import { ClientRouter } from "astro:transitions";
 import Icon from "../components/Icon.astro";
 import Cinema from "../components/Cinema.astro";
 import L from "../components/L.astro";
-import { site, galleries, shareImage, itemById, src } from "../lib/data.js";
+import { site, galleries, shareImage, itemById, src, build } from "../lib/data.js";
 import { tr } from "../i18n/ui.js";
 
 interface Props { title?: string; titleZh?: string; description?: string; tone?: "light" | "dark"; current?: string; image?: { url: string; w: number; h: number } | null }
@@ -37,6 +37,7 @@ const peekOf = (g: any) => { const c = itemById(g.cover) ?? g.items[0]; return {
     {imageUrl && <meta property="og:image:height" content={String(image.h)} />}
     <meta name="twitter:card" content={imageUrl ? "summary_large_image" : "summary"} />
     <meta name="color-scheme" content="light dark" />
+    <meta name="build" content={build} />
     <meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f1011" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96" />

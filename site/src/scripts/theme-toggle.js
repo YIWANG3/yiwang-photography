@@ -80,6 +80,14 @@ document.addEventListener("click", (e) => {
   try { localStorage.setItem("theme", next); } catch {}
 });
 
+// A newer build was published while this page was open: the next page is loaded in full instead of swapped in.
+// Swapped in, its scripts would run beside this page's older ones, and both would answer every click (the
+// language switch and the theme toggle would flip twice, and seem to do nothing).
+document.addEventListener("astro:before-swap", (e) => {
+  const now = document.querySelector('meta[name="build"]')?.content, next = e.newDocument.querySelector('meta[name="build"]')?.content;
+  if (now && next && now !== next) e.swap = () => location.assign(e.to.href);
+});
+
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSide(); });
 document.addEventListener("astro:before-swap", closeSide);
 document.addEventListener("astro:after-swap", () => { apply(); markCurrent(); });

@@ -4,6 +4,9 @@ import manifest from "../data/manifest.json";
 
 // PUBLIC_IMAGE_BASE (set by `publish deploy`) points the build at the image CDN; the manifest's own value is for dev.
 export const site = { ...manifest.site, image_base: import.meta.env.PUBLIC_IMAGE_BASE || manifest.site.image_base };
+// This build, as one value shared by every page (<meta name="build">): a page from a newer build is loaded in full,
+// never swapped into one from an older build (scripts/theme-toggle.js).
+export const build = Date.now().toString(36);
 export const galleries = manifest.galleries.filter((g) => !g.hidden);
 export const allGalleries = manifest.galleries;
 export const recentIds = manifest.recent;
