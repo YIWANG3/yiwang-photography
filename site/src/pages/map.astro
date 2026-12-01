@@ -43,7 +43,7 @@ const mapId = import.meta.env.PUBLIC_GOOGLE_MAPS_MAP_ID ?? "";
       <button type="button" data-map-zoom="-1" aria-label="Zoom out" data-zh-aria-label="缩小"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
     </div>
     <aside class="map-panel" id="map-panel" aria-hidden="true">
-      <header><span class="map-panel-title" id="map-panel-title"></span><button type="button" class="ib" data-panel-close aria-label="Close" data-zh-aria-label="关闭">×</button></header>
+      <header><span class="map-panel-title" id="map-panel-title"></span><span class="map-panel-ctl"><button type="button" class="map-play" data-panel-play aria-label="Play these photographs" data-zh-aria-label="放映这些照片"><svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg><L en="Play" zh="放映" /></button><button type="button" class="ib" data-panel-close aria-label="Close" data-zh-aria-label="关闭">×</button></span></header>
       <div class="map-strip" id="map-strip"></div>
     </aside>
     <div class="map-legend"><L en={`${points.length} photographs`} zh={`${points.length} 张照片`} />{points.some((p) => p.approx) && <span> · <L en="dashed: placed at the series' location" zh="虚线：标在该系列的拍摄地" /></span>}{site.geo_mock && <span> · locations are placeholders in this prototype</span>}</div>

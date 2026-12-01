@@ -99,10 +99,10 @@ async function init() {
   window.addEventListener("resize", fillHeight);
   // One camera move to (center, zoom): the target travels straight across the screen to the middle while the map
   // zooms, so it stays in view the whole way (a plain blend of centre and zoom would swing it off screen).
-  function flyTo(center, zoom, length) {
+  function flyTo(center, zoom, length, then) {
     const run = ++flight, a = toW(ll(map.getCenter())), b = toW(ll(center)), z0 = map.getZoom(), z1 = Math.max(2, Math.min(21, zoom));
     if (b.x - a.x > 0.5) b.x -= 1; else if (a.x - b.x > 0.5) b.x += 1; // the short way round
-    if (calm()) { map.moveCamera({ center, zoom: z1 }); return; }
+    if (calm()) { map.moveCamera({ center, zoom: z1 }); then?.(); return; }
     const ms = length ?? Math.min(1100, 380 + 110 * Math.abs(z1 - z0)), t0 = performance.now();
     const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
     const frame = (now) => {
@@ -110,7 +110,7 @@ async function init() {
       const k = Math.min(1, (now - t0) / ms), e = ease(k), z = z0 + (z1 - z0) * e;
       const f = Math.pow(2, z0 - z) * (1 - e); // how far the target still is from the middle, on screen, as a share of where it began
       map.moveCamera({ center: fromW({ x: b.x + (a.x - b.x) * f, y: b.y + (a.y - b.y) * f }), zoom: z });
-      if (k < 1) requestAnimationFrame(frame);
+      if (k < 1) requestAnimationFrame(frame); else then?.();
     };
     requestAnimationFrame(frame);
   }
@@ -119,6 +119,16 @@ async function init() {
     const ne = toW(ll(bounds.getNorthEast())), sw = toW(ll(bounds.getSouthWest()));
     const fx = Math.max(1e-9, ((ne.x - sw.x) % 1 + 1) % 1 || 1e-9), fy = Math.max(1e-9, Math.abs(sw.y - ne.y));
     return Math.min(Math.log2(w / 256 / fx), Math.log2(h / 256 / fy));
+  }
+  // Arriving from a series' page (?series=slug): from the whole map the camera goes to where the series was made.
+  // All in one spot (a series placed at its location), its photographs open at once.
+  function focusSeries(slug) {
+    const ps = points.filter((p) => p.slug === slug); if (!ps.length) return;
+    const b = new google.maps.LatLngBounds(); for (const p of ps) b.extend({ lat: p.lat, lng: p.lng });
+    const ne = b.getNorthEast(), sw = b.getSouthWest(), spot = Math.max(Math.abs(ne.lat() - sw.lat()), Math.abs(ne.lng() - sw.lng())) < 0.0004;
+    fetchIn(b);
+    const zoom = spot ? 12 : Math.min(15, zoomToFit(b));
+    flyTo(b.getCenter(), zoom, Math.min(1800, 700 + 110 * Math.abs(zoom - map.getZoom())), () => { if (spot) showStrip(ps, pick(ps[0], "series"), b.getCenter()); });
   }
   // Photographs about to come into view are fetched now, a few at a time, so they arrive as pictures.
   const fetched = new Set(), queue = []; let fetching = 0;
@@ -158,7 +168,8 @@ async function init() {
     fillHeight();
     if (camera?.type) map.setMapTypeId(camera.type);
     else { let saved = null; try { saved = localStorage.getItem("mapType"); } catch {} if (saved === "hybrid") setType("hybrid"); }
-    if (!camera && points.length) overview(poles); else poles();
+    if (!camera && points.length) overview(() => { poles(); const s = new URLSearchParams(location.search).get("series"); if (s) setTimeout(() => focusSeries(s), 350); });
+    else poles();
 
     clusterer = new MarkerClusterer({
       map, markers,
@@ -209,7 +220,10 @@ async function init() {
     openPanel(true);
     requestAnimationFrame(() => keepAbovePanel(at));
   }
+  let shown = [];
   function fill(ps, title) {
+    shown = ps.filter((p) => p.page); // photographs of published series: the ones the slideshow has
+    panel.querySelector("[data-panel-play]").hidden = !shown.length;
     panelTitle.textContent = title;
     panelTitle.title = ps.every((p) => p.approx) ? t().approxTitle : "";
     panelTitle.dataset.approx = ps.every((p) => p.approx) ? t().approx : "";
@@ -242,6 +256,12 @@ async function init() {
   for (const b of page.querySelectorAll("[data-map-zoom]")) b.addEventListener("click", () => flyTo(map.getCenter(), Math.round(map.getZoom()) + Number(b.dataset.mapZoom), 320));
   canvas.addEventListener("wheel", stopFlight, { passive: true });
   panel.querySelector("[data-panel-close]").addEventListener("click", () => openPanel(false));
+  // Play: the photographs at this place, in the slideshow (scripts/cinema.js); one alone starts its series there.
+  panel.querySelector("[data-panel-play]").addEventListener("click", (e) => {
+    if (!shown.length) return;
+    const detail = shown.length > 1 ? { ids: shown.map((p) => p.id) } : { photo: shown[0].id };
+    document.dispatchEvent(new CustomEvent("cinema:play", { detail: { ...detail, place: true, from: e.currentTarget } }));
+  });
   const onKey = (e) => { if (e.key === "Escape" && !document.body.hasAttribute("data-lb-open")) openPanel(false); };
   document.addEventListener("keydown", onKey);
   // The theme switch: the colour scheme is fixed when a map is made, so the map is made again where it was.

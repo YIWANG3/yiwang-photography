@@ -29,6 +29,7 @@ const caption = (it: any) => [exposure(it.exif)].filter(Boolean);
 const zhTitle = tr(g, "title", "zh");
 const description = g.description, zhDescription = tr(g, "description", "zh");
 const year = g.year ?? yearOf(g.items);
+const onMap = g.items.some((it) => it.geo); // the map page flies to the series (?series=)
 const pic = (it: any) => {
   const placeZh = placeOf(it, g, "zh");
   return { item: it, lightbox: true, index: indexOf(it), title: g.title, titleZh: zhTitle, place: it.place, placeZh, alt: altText(it, g), altZh: altText(it, g, { title: zhTitle, place: placeZh ?? tr(g, "place", "zh") }) };
@@ -37,7 +38,7 @@ const pic = (it: any) => {
 <Base title={g.title} titleZh={zhTitle} tone={g.tone} current={g.slug} image={shareImage(g)} description={description || `${g.title}, a series of ${g.count} photographs by Yi Wang.`}>
   <header class="series-head">
     <h1><L en={g.title} zh={zhTitle} /></h1>
-    <p class="meta"><L en={`Series of ${g.count}`} zh={`共 ${g.count} 张`} />{year ? ` · ${year}` : ""}</p>
+    <p class="meta"><L en={`Series of ${g.count}`} zh={`共 ${g.count} 张`} />{year ? ` · ${year}` : ""}{onMap && <> · <a class="on-map" href={`/map/?series=${g.slug}`}><L en="On the map" zh="在地图上看" /></a></>}</p>
     {g.gear.length > 0 && <p class="gear">{g.gear.map((s) => <span>{s}</span>)}</p>}
     {description && <p class="desc"><L en={description} zh={zhDescription} /></p>}
   </header>

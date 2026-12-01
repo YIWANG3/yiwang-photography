@@ -258,7 +258,8 @@ function linkTo(on) {
   if (on) search = (search ? `${search}&` : "") + (S?.mode === "fill" ? "play=fill" : "play");
   return location.pathname + (search ? `?${search}` : "");
 }
-function address() { if (S) history.replaceState(history.state, "", linkTo(true)); }
+// A place's photographs have no address of their own (?play there would mean every series): the address stays.
+function address() { if (S && !S.place) history.replaceState(history.state, "", linkTo(true)); }
 async function share() {
   const url = location.origin + linkTo(true), title = document.title;
   if (navigator.share && matchMedia("(hover: none)").matches) { try { await navigator.share({ title, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
@@ -336,11 +337,14 @@ document.addEventListener("visibilitychange", () => { if (S && document.visibili
 
 // --- Starting and stopping.
 // full: go full screen at once (only from a click: a browser refuses it otherwise).
-export async function play({ slug = null, from = null, mode = null, photo = null, full = false } = {}) {
+// ids: just these photographs (the map's photographs at a place), in the site's order, round and round.
+// place: started from the map, which has no ?play address of its own.
+export async function play({ slug = null, from = null, mode = null, photo = null, full = false, ids = null, place = false } = {}) {
   const root = $("cin"); if (!root || S) return;
-  S = { seq: 0, pos: 0, drift: [], paused: false, from, base: "", mode: MODES.includes(mode) ? mode : savedMode(), path: location.pathname, story: phone.matches };
+  S = { seq: 0, pos: 0, drift: [], paused: false, from, base: "", mode: MODES.includes(mode) ? mode : savedMode(), path: location.pathname, story: phone.matches, place: place || !!ids?.length };
   address();
   root.hidden = false; root.removeAttribute("data-paused");
+  root.toggleAttribute("data-nolink", S.place);
   root.toggleAttribute("data-story", S.story);
   root.toggleAttribute("data-nofs", !canFs()); onFs();
   if (full) enterFs(); // still inside the click that asked for it
@@ -355,9 +359,15 @@ export async function play({ slug = null, from = null, mode = null, photo = null
   try { d = await load(); } catch { close(); return; }
   if (!S) return; // closed while loading
   let series = d.series;
+  if (ids?.length) {
+    const want = new Set(ids);
+    series = series.map((g) => ({ ...g, items: g.items.filter((it) => want.has(it.id)) })).filter((g) => g.items.length);
+    if (!series.length) { close(); return; }
+  }
   // From a photograph (the viewer's play button): its series first, opened at it.
   const at = photo ? series.findIndex((g) => g.items.some((it) => it.id === photo)) : slug ? series.findIndex((g) => g.slug === slug) : -1;
   if (at >= 0) series = [...series.slice(at), ...series.slice(0, at)];
+  else if (ids?.length) { /* a place's photographs: as they are */ }
   else { series = [...series]; for (let i = series.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [series[i], series[j]] = [series[j], series[i]]; } }
   Object.assign(S, { base: d.base, series, pairs: wide(), slides: slidesFor(series, wide()), pos: 0 });
   if (photo) S.pos = Math.max(0, S.slides.findIndex((x) => x.items.some((it) => it.id === photo)));
