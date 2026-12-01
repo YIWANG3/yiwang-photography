@@ -57,7 +57,9 @@ npm run deploy
 First run uploads ~800 files / 165 MB, later runs only new photos. The site comes up at
 `https://yiwang-photography.pages.dev`. The Google Maps key (`site/.env`, `PUBLIC_GOOGLE_MAPS_KEY`) is
 baked into the build: add `*.pages.dev` and the real domain to that key's HTTP-referrer allow list in
-the Google Cloud console or the map page will show a key error.
+the Google Cloud console or the map page will show a key error. The map is Google's vector map, which needs a
+map ID (`PUBLIC_GOOGLE_MAPS_MAP_ID`, from Google Maps Platform > Map management: JavaScript, vector); without
+one it falls back to Google's demo ID, which is meant for testing.
 
 ### 5. Domain
 
