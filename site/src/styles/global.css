@@ -260,3 +260,78 @@ main:has(.map-page) { padding: 0; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--t-base) !important; animation-timing-function: var(--ease) !important; }
 /* What arrives with motion stays unseen until the script starts it (<html data-pre>, set in the head). */
 :root[data-pre] :is(main .series-head > *, main .page-title, main .fig, main .cover, main .grid > *) { opacity: 0; }
+
+/* Slideshow (scripts/cinema.js): black, whatever the theme; the photograph and its own light fill the window. */
+body[data-cinema] { overflow: hidden; }
+.cin { position: fixed; inset: 0; z-index: 70; background: #000; color: #e8e8e8; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; outline: none; }
+.cin[hidden] { display: none; }
+.cin:not([data-awake]):not([data-paused]) { cursor: none; }
+.cin-stage { position: absolute; inset: 0; }
+.cin-slide { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: #000; }
+/* The same picture, enlarged and blurred, is the light around the photograph. */
+.cin-amb { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; transform: scale(1.2); filter: blur(60px) saturate(1.35) brightness(.52); }
+.cin-slide[data-tone="dark"] .cin-amb { filter: blur(60px) saturate(1.25) brightness(.4); }
+.cin-frame { position: relative; display: flex; align-items: center; justify-content: center; will-change: transform; }
+.cin-ph { flex: none; max-width: none; box-shadow: 0 30px 80px rgba(0, 0, 0, .5), 0 2px 10px rgba(0, 0, 0, .3); }
+.cin-cap { position: absolute; z-index: 3; left: clamp(20px, 3vw, 44px); bottom: clamp(20px, 3.2vh, 38px); display: grid; gap: 3px; max-width: calc(100% - 240px); font-size: 13px; font-weight: 300; color: rgba(255, 255, 255, .68); font-variant-numeric: tabular-nums; text-shadow: 0 1px 12px rgba(0, 0, 0, .7); opacity: 0; pointer-events: none; }
+.cin-cap .t { color: #fff; font-weight: 400; font-size: 14px; }
+.cin-progress { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255, 255, 255, .07); pointer-events: none; }
+.cin-progress i { display: block; height: 100%; background: rgba(255, 255, 255, .42); transform-origin: left; transform: scaleX(0); }
+.cin-ctl { position: absolute; z-index: 4; display: flex; gap: 6px; opacity: 0; pointer-events: none; transition: opacity var(--t-base) var(--ease); }
+.cin[data-awake] .cin-ctl, .cin[data-paused] .cin-ctl { opacity: 1; pointer-events: auto; }
+.cin-top { top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; }
+.cin-bottom { right: clamp(16px, 2.6vw, 36px); bottom: calc(clamp(16px, 2.8vh, 32px) + env(safe-area-inset-bottom, 0px)); }
+.cin .ib { width: 42px; height: 42px; border-radius: 50%; display: inline-grid; place-items: center; color: rgba(255, 255, 255, .82); background: rgba(0, 0, 0, .28); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: color var(--t-quick), background-color var(--t-quick); }
+.cin .ib:hover { color: #fff; background: rgba(255, 255, 255, .16); }
+.cin .ib svg { grid-area: 1 / 1; }
+.cin .ic-play, .cin[data-paused] .ic-pause { display: none; }
+.cin[data-paused] .ic-play { display: block; }
+.cin .cin-mode { margin-right: 10px; }
+.cin .ic-fit, .cin[data-mode="fill"] .ic-fill { display: none; }
+.cin[data-mode="fill"] .ic-fit { display: block; }
+/* Fill: the photograph is the window, cropped from the centre; a soft shade at the bottom keeps the caption legible. */
+.cin[data-mode="fill"] .cin-amb { display: none; }
+.cin[data-mode="fill"] .cin-ph { object-fit: cover; box-shadow: none; }
+.cin[data-mode="fill"]::after { content: ""; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 22vh; background: linear-gradient(transparent, rgba(0, 0, 0, .38)); pointer-events: none; }
+@media (max-width: 640px) { .cin-cap { max-width: calc(100% - 40px); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } .cin-bottom { left: 50%; right: auto; translate: -50% 0; } }
+
+/* Where a slideshow starts: under a series' heading, and in the index. */
+.play { display: inline-flex; align-items: center; gap: 7px; width: max-content; margin-top: 12px; padding: 5px 13px 5px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; letter-spacing: .04em; color: var(--muted); transition: color var(--t-quick), border-color var(--t-quick), background-color var(--t-quick); }
+.play:hover { color: var(--fg); border-color: color-mix(in srgb, var(--fg) 35%, transparent); background: var(--hover); }
+.pages .play-all { text-align: left; width: max-content; letter-spacing: inherit; transition: color var(--t-quick); }
+.pages .play-all:hover { color: var(--fg); }
+
+/* Ambient light (scripts/ambient.js): on a series page the colour of the photograph in view (--amb) glows faintly
+   behind everything, and moves slowly from one photograph's colour to the next. */
+@property --amb { syntax: "<color>"; inherits: true; initial-value: transparent; }
+:root { --amb: transparent; --amb-k: 26%; transition: --amb 1.6s var(--ease); }
+:root[data-theme="dark"] { --amb-k: 34%; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(80% 70% at 62% 46%, color-mix(in oklab, var(--amb) var(--amb-k), transparent), transparent 75%),
+    linear-gradient(color-mix(in oklab, var(--amb) calc(var(--amb-k) * .35), transparent), color-mix(in oklab, var(--amb) calc(var(--amb-k) * .35), transparent));
+}
+@media (max-width: 900px) { .topbar { background: color-mix(in srgb, var(--bg) 70%, transparent); } }
+
+/* Peek (scripts/peek.js): resting on a series in the index pops up a small picture of its cover beside the name. */
+.peek { position: fixed; z-index: 20; left: calc(var(--aside) - 4px); top: 0; width: 220px; height: 150px; pointer-events: none; opacity: 0; transition: opacity .18s ease-out, top .22s var(--ease), height .22s var(--ease), width .22s var(--ease);
+  border-radius: 3px; overflow: hidden; background: var(--line); box-shadow: 0 14px 36px rgba(0, 0, 0, .26), 0 2px 6px rgba(0, 0, 0, .14); }
+.peek[data-on] { opacity: 1; }
+.peek img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+@media (max-width: 900px), (hover: none) { .peek { display: none; } }
+
+/* Focus on scroll: a series' photographs rise into focus as they are scrolled to (slightly small and dim at
+   first) and fall back as they leave, so the one in the middle of the window is the one lit. Tied to the scroll
+   itself where the browser can; elsewhere they simply arrive (scripts/page-motion.js). */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .flow > .fig, .flow > .pair > .fig { animation: focus linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
+  }
+}
+@keyframes focus {
+  entry 0% { opacity: .08; transform: translateY(7vh) scale(.93); }
+  entry 85% { opacity: 1; transform: none; }
+  exit 15% { opacity: 1; transform: none; }
+  exit 100% { opacity: .15; transform: translateY(-2vh) scale(.965); }
+}

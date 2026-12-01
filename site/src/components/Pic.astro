@@ -43,6 +43,7 @@ const data = lightbox ? {
   fetchpriority={fetchpriority}
   decoding="async"
   style={`--ar:${(item.w / item.h).toFixed(4)}`}
+  data-tint={item.tint ?? undefined}
   class={cls}
   {...data}
 />

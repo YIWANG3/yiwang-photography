@@ -2,8 +2,9 @@
 import "../styles/global.css";
 import { ClientRouter } from "astro:transitions";
 import Icon from "../components/Icon.astro";
+import Cinema from "../components/Cinema.astro";
 import L from "../components/L.astro";
-import { site, galleries, shareImage } from "../lib/data.js";
+import { site, galleries, shareImage, itemById, src } from "../lib/data.js";
 import { tr } from "../i18n/ui.js";
 
 interface Props { title?: string; titleZh?: string; description?: string; tone?: "light" | "dark"; current?: string; image?: { url: string; w: number; h: number } | null }
@@ -15,6 +16,8 @@ const fullTitle = title ? `${title} · ${site.title}` : site.title;
 const fullTitleZh = titleZh ? `${titleZh} · ${site.title}` : undefined;
 const isCur = (key: string) => (current === key ? "page" : undefined);
 const links = site.links ?? [];
+// What resting on a series in the index pops up (scripts/peek.js): a small picture of its cover.
+const peekOf = (g: any) => { const c = itemById(g.cover) ?? g.items[0]; return { "data-peek": src(c, c.sizes[0]), "data-peek-ar": (c.w / c.h).toFixed(4) }; };
 ---
 <!doctype html>
 <html lang="en" data-tone={tone}>
@@ -66,7 +69,7 @@ const links = site.links ?? [];
           <div class="index-scroll">
             <ul class="series-list" data-series-list>
               {galleries.map((g) => (
-                <li><a href={`/${g.slug}/`} data-slug={g.slug} aria-current={isCur(g.slug)}><span class="name"><L en={g.title} zh={tr(g, "title", "zh")} /></span><span class="n">{g.count}</span></a></li>
+                <li><a href={`/${g.slug}/`} data-slug={g.slug} aria-current={isCur(g.slug)} {...peekOf(g)}><span class="name"><L en={g.title} zh={tr(g, "title", "zh")} /></span><span class="n">{g.count}</span></a></li>
               ))}
             </ul>
           </div>
@@ -78,6 +81,7 @@ const links = site.links ?? [];
             <a href="/recent/" data-slug="recent" aria-current={isCur("recent")}><L en="Recent" zh="近期" /></a>
             <a href="/map/" data-slug="map" aria-current={isCur("map")}><L en="Map" zh="地图" /></a>
             <a href="/about/" data-slug="about" aria-current={isCur("about")}><L en="About" zh="关于" /></a>
+            <button type="button" class="play-all" data-cinema-play><L en="Slideshow" zh="放映" /></button>
           </nav>
           {links.length > 0 && (
             <nav class="elsewhere" aria-label="Elsewhere" data-zh-aria-label="其他平台">
@@ -126,6 +130,7 @@ const links = site.links ?? [];
                 <a href="/recent/" data-slug="recent" aria-current={isCur("recent")}><L en="Recent" zh="近期" /></a>
                 <a href="/map/" data-slug="map" aria-current={isCur("map")}><L en="Map" zh="地图" /></a>
                 <a href="/about/" data-slug="about" aria-current={isCur("about")}><L en="About" zh="关于" /></a>
+                <button type="button" class="play-all" data-cinema-play><L en="Slideshow" zh="放映" /></button>
               </nav>
               {links.length > 0 && (
                 <nav class="elsewhere" aria-label="Elsewhere" data-zh-aria-label="其他平台">
@@ -146,11 +151,16 @@ const links = site.links ?? [];
             </div>
           </div>
         </div>
+        <div class="peek" id="peek" transition:persist="peek" aria-hidden="true"></div>
         <main data-current={current}><slot /></main>
       </div>
     </div>
+    <Cinema />
     <script>
       import "../scripts/theme-toggle.js";
+      import "../scripts/cinema.js";
+      import "../scripts/ambient.js";
+      import "../scripts/peek.js";
     </script>
   </body>
 </html>

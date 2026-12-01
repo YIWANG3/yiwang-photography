@@ -1,0 +1,19 @@
+---
+// The slideshow (scripts/cinema.js): the whole screen, one photograph at a time. Lives in the layout, so the
+// sidebar's Slideshow works from every page.
+import Icon from "./Icon.astro";
+---
+<div class="cin" id="cin" tabindex="-1" transition:persist="cinema" role="dialog" aria-modal="true" aria-label="Slideshow" data-zh-aria-label="放映" hidden>
+  <div class="cin-stage" id="cin-stage" aria-live="off"></div>
+  <div class="cin-cap" id="cin-cap" aria-live="polite"><span class="t"></span><span class="d"></span></div>
+  <div class="cin-progress" aria-hidden="true"><i id="cin-bar"></i></div>
+  <div class="cin-ctl cin-top">
+    <button type="button" class="ib" data-cin="close" aria-label="Close" data-zh-aria-label="关闭"><Icon name="close" size={18} /></button>
+  </div>
+  <div class="cin-ctl cin-bottom">
+    <button type="button" class="ib cin-mode" data-cin="mode" aria-label="Fill the window" data-zh-aria-label="铺满画面"><Icon name="fill" size={18} class="ic-fill" /><Icon name="fit" size={18} class="ic-fit" /></button>
+    <button type="button" class="ib" data-cin="prev" aria-label="Previous" data-zh-aria-label="上一张"><Icon name="arrowLeft" size={18} /></button>
+    <button type="button" class="ib cin-toggle" data-cin="toggle" aria-label="Pause" data-zh-aria-label="暂停"><Icon name="pause" size={18} class="ic-pause" /><Icon name="play" size={18} class="ic-play" /></button>
+    <button type="button" class="ib" data-cin="next" aria-label="Next" data-zh-aria-label="下一张"><Icon name="arrowRight" size={18} /></button>
+  </div>
+</div>

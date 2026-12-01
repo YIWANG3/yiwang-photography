@@ -3,6 +3,7 @@ import Base from "../layouts/Base.astro";
 import Pic from "../components/Pic.astro";
 import L from "../components/L.astro";
 import Lightbox from "../components/Lightbox.astro";
+import Icon from "../components/Icon.astro";
 import { allGalleries, galleries, exposure, yearOf, shareImage, altText } from "../lib/data.js";
 import { tr, placeOf } from "../i18n/ui.js";
 
@@ -39,6 +40,7 @@ const pic = (it: any) => {
     <p class="meta"><L en={`Series of ${g.count}`} zh={`共 ${g.count} 张`} />{year ? ` · ${year}` : ""}</p>
     {g.gear.length > 0 && <p class="gear">{g.gear.map((s) => <span>{s}</span>)}</p>}
     {description && <p class="desc"><L en={description} zh={zhDescription} /></p>}
+    <button type="button" class="play" data-cinema-play={g.slug}><Icon name="play" size={11} /><L en="Play" zh="播放" /></button>
   </header>
 
   <div class="flow" id="flow">

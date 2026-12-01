@@ -86,7 +86,7 @@ export async function render({ cacheDir, galleries: galleriesPath, outDir, manif
         place: real?.place ?? (real ? g.place ?? null : null), // the series' place stands in when the photo has no address
         taken: real?.taken ?? it.taken ?? null,
         mock: isMock,
-        _lum: await luminance(path.join(dir, `${outputs[0]}.webp`)),
+        ...(await light(path.join(dir, `${outputs[0]}.webp`))),
         _pick: it.pick ? 1 : 0,
       };
     }), CONCURRENCY);
@@ -197,12 +197,31 @@ async function shareImage(outDir, item, force) {
   return { w: width, h: height };
 }
 
-async function luminance(file) {
+// A photograph's light, from its smallest file: how bright it is (for the series' tone) and its colour (tint: the
+// site's ambient light behind it). The colour is that of its strongest hue family: pixels are grouped by hue and
+// weighted by how vivid and lit they are, and the heaviest group (with its neighbours) is averaged. An average
+// of everything would turn a city at night (magenta and cyan) into grey; a photograph with no colour to speak
+// of keeps its plain average.
+async function light(file) {
   try {
-    const { channels } = await sharp(file).stats();
-    const [r, g, b] = channels.map((c) => c.mean);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  } catch { return null; }
+    const { data, info } = await sharp(file).resize(64, 64, { fit: "fill" }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const bins = Array.from({ length: 12 }, () => ({ r: 0, g: 0, b: 0, w: 0 }));
+    let lum = 0, R = 0, G = 0, B = 0, n = 0;
+    for (let i = 0; i < data.length; i += info.channels) {
+      const r = data[i], g = data[i + 1], b = data[i + 2], max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+      lum += 0.2126 * r + 0.7152 * g + 0.0722 * b; R += r; G += g; B += b; n++;
+      if (!d) continue;
+      const hue = ((max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360;
+      const w = (d / max) * (max / 255), bin = bins[Math.floor(hue / 30) % 12];
+      bin.r += r * w; bin.g += g * w; bin.b += b * w; bin.w += w;
+    }
+    let best = 0, top = -1;
+    for (let k = 0; k < 12; k++) { const w = bins[k].w + .5 * (bins[(k + 11) % 12].w + bins[(k + 1) % 12].w); if (w > top) { top = w; best = k; } }
+    const family = [bins[(best + 11) % 12], bins[best], bins[(best + 1) % 12]], W = family.reduce((a, x) => a + x.w, 0);
+    const hex = (v) => Math.round(Math.min(255, v)).toString(16).padStart(2, "0");
+    const tint = W < n * .02 ? `#${hex(R / n)}${hex(G / n)}${hex(B / n)}` : `#${["r", "g", "b"].map((c) => hex(family.reduce((a, x) => a + x[c], 0) / W)).join("")}`;
+    return { _lum: lum / n, tint };
+  } catch { return { _lum: null, tint: null }; }
 }
 const median = (xs) => { if (!xs.length) return undefined; const s = [...xs].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); return s[Math.floor(s.length / 2)]; };
 

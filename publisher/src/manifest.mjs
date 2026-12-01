@@ -84,6 +84,7 @@ export const Item = z.object({
   place: z.string().nullable().default(null),   // "Monterey, California": from the source, shown with the photo
   taken: z.string().nullable().default(null),   // ISO timestamp when known (sorting, never shown finer than YYYY-MM)
   mock: z.boolean().default(false),             // exif/geo are --mock placeholders (dev builds only)
+  tint: z.string().regex(/^#[0-9a-f]{6}$/).nullable().default(null), // its colour, for the ambient light behind it
 });
 
 export const Manifest = z.object({

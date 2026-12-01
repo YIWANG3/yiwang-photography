@@ -2,6 +2,10 @@
 // at the head of its series, and a line along the top while the next page is on its way.
 import { arrive, calm, ms, ease, STEP } from "./motion.js";
 
+// Where the browser can tie motion to scrolling, a series' photographs come into focus as they are scrolled to
+// and fall back as they leave (the stylesheet: @keyframes focus); they then need no arrival of their own below
+// the fold.
+const scrollDriven = typeof CSS !== "undefined" && CSS.supports?.("animation-timeline: view()") && !calm();
 const onScreen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
 
 // --- Arriving. The heading, then what is on screen, one after another; the rest as it is scrolled to.
@@ -18,6 +22,7 @@ function enter() {
   for (const el of document.querySelectorAll("main .fig, main .cover, main .grid > *")) {
     if (el.querySelector("[data-flown]")) continue; // it has just travelled here
     if (onScreen(el)) arrive(el, STEP * Math.min(n++, 10));
+    else if (scrollDriven && el.matches(".fig")) continue;
     else { el.setAttribute("data-rv", ""); watcher.observe(el); }
   }
 }
