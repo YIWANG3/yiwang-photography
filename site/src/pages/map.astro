@@ -27,16 +27,22 @@ function when(it, locale) {
   return new Date(`${ym}-15T00:00:00Z`).toLocaleDateString(locale, { month: locale === "en" ? "short" : "long", year: "numeric", timeZone: "UTC" });
 }
 const key = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY ?? "";
+// The map's look (cloud styling, light and dark) belongs to its map ID; without one, Google's demo ID.
+const mapId = import.meta.env.PUBLIC_GOOGLE_MAPS_MAP_ID ?? "";
 ---
 <Base title="Map" titleZh="地图" current="map" description="Where the photographs were taken.">
-  <div class="map-page" data-points={JSON.stringify(points)} data-key={key} data-base={site.image_base}>
+  <div class="map-page" data-points={JSON.stringify(points)} data-key={key} data-map-id={mapId} data-base={site.image_base}>
     <div class="map-canvas" id="map" role="application" aria-label="Map of photographs" data-zh-aria-label="照片地图"></div>
     <div class="map-type" role="group" aria-label="Map type" data-zh-aria-label="地图类型">
       <button type="button" data-map-type="roadmap" aria-pressed="true"><L en="Map" zh="地图" /></button>
       <button type="button" data-map-type="hybrid" aria-pressed="false"><L en="Satellite" zh="卫星" /></button>
     </div>
     {!key && <div class="map-notice"><p>Google Maps key missing. Put <code>PUBLIC_GOOGLE_MAPS_KEY=…</code> in <code>site/.env</code> and restart the dev server.</p></div>}
-    <aside class="map-panel" id="map-panel" hidden>
+    <div class="map-zoom" role="group" aria-label="Zoom" data-zh-aria-label="缩放">
+      <button type="button" data-map-zoom="1" aria-label="Zoom in" data-zh-aria-label="放大"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" data-map-zoom="-1" aria-label="Zoom out" data-zh-aria-label="缩小"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    </div>
+    <aside class="map-panel" id="map-panel" aria-hidden="true">
       <header><span class="map-panel-title" id="map-panel-title"></span><button type="button" class="ib" data-panel-close aria-label="Close" data-zh-aria-label="关闭">×</button></header>
       <div class="map-strip" id="map-strip"></div>
     </aside>

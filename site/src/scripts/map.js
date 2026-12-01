@@ -1,20 +1,28 @@
-// Map page: Google Maps (classic, custom-styled) with clustered photo markers. Markers and clusters are
-// circular thumbnails drawn on a canvas; clicking a marker, or a cluster that cannot split further,
-// opens a strip of the photos there; a thumbnail in the strip opens the shared lightbox.
+// Map page: Google Maps on its vector renderer, with clustered photo markers. Clicking a marker, or a cluster
+// that cannot split further, opens a strip of the photos there; a thumbnail in the strip opens the shared
+// lightbox.
+// Moving about is meant to feel continuous. The vector renderer zooms smoothly (fractional zoom, drawn every
+// frame) and the markers are HTML elements that follow the map in every frame, instead of pictures redrawn
+// once a zoom has finished. A cluster is entered with one camera move: the map zooms in while the cluster slides
+// to the centre. Markers fade and grow in as they appear (a cluster splitting, a new cluster forming), and a
+// cluster's photographs are fetched as the camera starts to move, so they arrive as pictures.
+// The map's look comes with its map ID (data-map-id; Google's demo ID when there is none): cloud styling, in
+// light or dark to follow the site's theme. A theme switch rebuilds the map where it was.
 import { Loader } from "@googlemaps/js-api-loader";
 import { MarkerClusterer, SuperClusterAlgorithm } from "@googlemaps/markerclusterer";
 import { openLightbox } from "./lightbox.js";
-import { LIGHT, DARK } from "./mapStyles.js";
 import { t, pick } from "../i18n/ui.js";
+import { calm } from "./motion.js";
 
 let instance = null;
-const PIN = 36, CLUSTER = 48, DPR = Math.min(window.devicePixelRatio || 1, 2);
+const PIN = 44, CLUSTER = 56;
 
 async function init() {
   const page = document.querySelector(".map-page");
   if (!page || instance?.page === page) return;
   const key = page.dataset.key;
   if (!key) return;
+  instance = { page, off: () => {} }; // claimed: a second page-load for this page does nothing
   const points = JSON.parse(page.dataset.points);
   const base = page.dataset.base;
   const canvas = document.getElementById("map");
@@ -24,188 +32,184 @@ async function init() {
   const isDark = () => document.documentElement.dataset.theme === "dark";
 
   const loader = new Loader({ apiKey: key, version: "weekly" });
-  const { Map: GMap } = await loader.importLibrary("maps");
-  await loader.importLibrary("marker");
+  const { Map: GMap, RenderingType } = await loader.importLibrary("maps");
+  const { AdvancedMarkerElement } = await loader.importLibrary("marker");
+  const { ColorScheme } = await loader.importLibrary("core");
+  if (instance?.page !== page) return; // left the page while the API loaded
 
-  const map = new GMap(canvas, {
-    center: { lat: 35.6586, lng: 139.7454 },
-    zoom: 3,
-    minZoom: 2,
-    styles: isDark() ? DARK : LIGHT,
-    backgroundColor: isDark() ? "#101214" : "#dde3e6",
-    disableDefaultUI: true,
-    zoomControl: matchMedia("(hover: hover)").matches, // phones pinch; the buttons would sit under the photo panel
-    gestureHandling: "greedy",
-    clickableIcons: false,
-  });
-  // Follow the theme toggle without reloading.
-  new MutationObserver(() => {
-    map.setOptions({ styles: isDark() ? DARK : LIGHT, backgroundColor: isDark() ? "#101214" : "#dde3e6" });
-    iconCache.clear();
-    for (const m of markers) { m.__iconKey = null; if (m.getMap()) wantIcon(m, m.__p.thumb, PIN, undefined, m.__p.approx); }
-    for (const m of clusterMarkers) { m.__iconKey = null; wantIcon(m, m.__thumb, CLUSTER, m.__count, m.__approx); }
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-
-  // Thumbnails are drawn onto a canvas, so a CDN-hosted image must be fetched with CORS (the R2 bucket allows
-  // the site's origins); without it the canvas would be tainted and the icon could not be exported.
-  // The gallery pages load the same files without CORS and the browser may reuse that cached response for a
-  // CORS request and fail it, so the canvas copy uses its own URL (a query string, which R2 ignores).
-  // `ready` holds decoded images so a cluster that appears later can get its icon synchronously, in the same
-  // frame it is created; a failed load is forgotten so the next request retries instead of staying a dot.
-  const thumbs = new Map(), ready = new Map();
-  const loadThumb = (url) => thumbs.get(url) ?? thumbs.set(url, new Promise((res) => {
-    const im = new Image(); im.decoding = "async";
-    const cross = new URL(url, location.href).origin !== location.origin;
-    if (cross) im.crossOrigin = "anonymous";
-    im.onload = () => { ready.set(url, im); res(im); };
-    im.onerror = () => { thumbs.delete(url); res(null); };
-    im.src = cross ? `${url}${url.includes("?") ? "&" : "?"}canvas` : url;
-  })).get(url);
-
-  function ring() { return isDark() ? "#2a2b2e" : "#ffffff"; }
-  function badge() { return isDark() ? ["#f7f6f3", "#1b1b1a"] : ["#1b1b1a", "#ffffff"]; }
-  function dotIcon(size) {
-    const c = document.createElement("canvas"); c.width = c.height = size * DPR;
-    const x = c.getContext("2d"); x.scale(DPR, DPR);
-    x.beginPath(); x.arc(size / 2, size / 2, size / 2 - 2, 0, Math.PI * 2); x.fillStyle = isDark() ? "#3a3b3e" : "#dcdbd5"; x.fill();
-    x.lineWidth = 2; x.strokeStyle = ring(); x.stroke();
-    return { url: c.toDataURL(), scaledSize: new google.maps.Size(size, size), anchor: new google.maps.Point(size / 2, size / 2) };
+  // --- Markers: a photograph in a ring; a cluster also carries its count. Built once and reused.
+  function pin(thumb, size, { count = 0, approx = false } = {}) {
+    const anchor = document.createElement("div"); anchor.className = "pm-at"; // centres the circle on the place
+    const el = document.createElement("div");
+    el.className = `pm${count ? " pm-group" : ""}${approx ? " pm-approx" : ""}`;
+    el.style.setProperty("--s", `${size}px`);
+    const img = new Image(); img.alt = ""; img.decoding = "async"; img.loading = "lazy"; img.draggable = false;
+    img.addEventListener("load", () => img.classList.add("on"), { once: true });
+    img.src = thumb;
+    el.append(img);
+    if (count) el.append(Object.assign(document.createElement("b"), { textContent: String(count) }));
+    anchor.append(el);
+    return anchor;
   }
-  async function thumbIcon(url, size, count) {
-    const im = await loadThumb(url);
-    if (!im) return dotIcon(size);
-    try { return drawThumb(im, size, count); } catch { return dotIcon(size); }
+  // The one under the pointer comes to the front, so overlapping pictures can be looked at one by one.
+  function front(m, z) {
+    m.zIndex = z;
+    m.content.addEventListener("mouseenter", () => { m.zIndex = 100000; });
+    m.content.addEventListener("mouseleave", () => { m.zIndex = z; });
   }
-  function drawThumb(im, size, count, approx) {
-    const pad = count ? 8 : 0, W = size + pad; // room for the badge on clusters
-    const c = document.createElement("canvas"); c.width = c.height = W * DPR;
-    const x = c.getContext("2d"); x.scale(DPR, DPR);
-    x.shadowColor = "rgba(0,0,0,.35)"; x.shadowBlur = 6; x.shadowOffsetY = 2;
-    x.beginPath(); x.arc(size / 2, size / 2 + pad, size / 2 - 2, 0, Math.PI * 2); x.fillStyle = ring(); x.fill();
-    x.shadowColor = "transparent";
-    x.save(); x.beginPath(); x.arc(size / 2, size / 2 + pad, size / 2 - 4, 0, Math.PI * 2); x.clip();
-    const s = Math.max(size / im.naturalWidth, size / im.naturalHeight), dw = im.naturalWidth * s, dh = im.naturalHeight * s;
-    x.drawImage(im, size / 2 - dw / 2, size / 2 + pad - dh / 2, dw, dh); x.restore();
-    x.lineWidth = 2; x.strokeStyle = ring(); x.beginPath(); x.arc(size / 2, size / 2 + pad, size / 2 - 3, 0, Math.PI * 2); x.stroke();
-    if (approx) { // placed at the series' location, not where the camera stood: a dashed ring says so
-      x.setLineDash([3, 3]); x.strokeStyle = isDark() ? "#9a9b9e" : "#6b6b66"; x.lineWidth = 1.5;
-      x.beginPath(); x.arc(size / 2, size / 2 + pad, size / 2 - 1, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
-    }
-    if (count) {
-      const [bg, fg] = badge(); const t = String(count);
-      x.font = `500 11px Poppins, system-ui, sans-serif`; const tw = Math.max(10, x.measureText(t).width);
-      const bw = tw + 12, bh = 20, bx = W - bw - 1, by = 1;
-      x.fillStyle = bg; x.beginPath(); x.roundRect(bx, by, bw, bh, 10); x.fill();
-      x.fillStyle = fg; x.textBaseline = "middle"; x.textAlign = "center"; x.fillText(t, bx + bw / 2, by + bh / 2 + 0.5);
-    }
-    return { url: c.toDataURL(), scaledSize: new google.maps.Size(W, W), anchor: new google.maps.Point(size / 2, size / 2 + pad) };
-  }
-
-  // Icons are cached per (image, size, badge, theme). A marker whose image is already decoded gets its
-  // thumbnail at once; the others start as a dot and swap as soon as the image arrives.
-  const iconCache = new Map();
-  function cachedIcon(url, size, count, approx) {
-    const k = `${url}|${size}|${count ?? 0}|${approx ? 1 : 0}|${isDark()}`;
-    let ic = iconCache.get(k);
-    if (!ic) {
-      const im = ready.get(url);
-      if (!im) return null;
-      try { ic = drawThumb(im, size, count, approx); } catch { ic = dotIcon(size); }
-      iconCache.set(k, ic);
-    }
-    return ic;
-  }
-  function wantIcon(marker, url, size, count, approx) {
-    const k = `${url}|${size}|${count ?? 0}|${approx ? 1 : 0}|${isDark()}`;
-    if (marker.__iconKey === k) return;
-    const hit = cachedIcon(url, size, count, approx);
-    if (hit) { marker.__iconKey = k; marker.setIcon(hit); return; }
-    loadThumb(url).then((im) => {
-      if (!im || marker.__iconKey === k) return;
-      const ic = cachedIcon(url, size, count, approx);
-      if (ic) { marker.__iconKey = k; marker.setIcon(ic); }
-    });
-  }
-  // Thumbnails of the points in view are decoded ahead, a few at a time, so zooming into an area finds them
-  // ready; nothing outside the view is fetched (334 photographs would be too much on a phone).
-  const warmQueue = []; let warming = 0;
-  function warm() {
-    const b = map.getBounds(); if (!b || map.getZoom() < 5) return; // the world view only needs one image per cluster
-    const seen = new Set();
-    warmQueue.length = 0;
-    for (const p of points) if (!ready.has(p.thumb) && !seen.has(p.thumb) && b.contains({ lat: p.lat, lng: p.lng })) { seen.add(p.thumb); warmQueue.push(p.thumb); }
-    while (warming < 6 && warmQueue.length) {
-      warming++;
-      loadThumb(warmQueue.shift()).then(() => { warming--; if (warmQueue.length) warm(); });
-    }
-  }
-
   const markers = points.map((p) => {
-    const m = new google.maps.Marker({ position: { lat: p.lat, lng: p.lng }, icon: dotIcon(PIN), title: pick(p, "label"), optimized: true });
-    m.addListener("click", () => showStrip([p], pick(p, "label")));
+    const m = new AdvancedMarkerElement({ position: { lat: p.lat, lng: p.lng }, content: pin(p.thumb, PIN, { approx: p.approx }), title: pick(p, "label"), gmpClickable: true });
+    m.addEventListener("gmp-click", () => showStrip([p], pick(p, "label"), m.position));
+    front(m, 1);
     m.__p = p;
     return m;
   });
 
-  // Initial view: span the shortest arc that contains every point, which may cross the antimeridian
-  // (Tokyo, San Francisco and Newcastle fit together only when the Pacific is in the middle).
-  if (points.length) {
+  // --- The map, and the camera.
+  let map = null, clusterer = null, flight = 0;
+  // Initial view: the shortest arc that holds every place, which may cross the antimeridian (Tokyo, San Francisco
+  // and Vienna fit together only with the Pacific in the middle), as large as the map allows. When even the
+  // farthest zoom cannot hold the whole arc (a narrow window), the view centres on where most photographs are.
+  // Worked out here rather than by fitBounds, whose answer across the antimeridian varies with the window.
+  function overview(then) {
     const lngs = points.map((p) => p.lng).sort((a, b) => a - b);
     let gapStart = lngs[lngs.length - 1], gapEnd = lngs[0] + 360, maxGap = gapEnd - gapStart;
     for (let i = 0; i < lngs.length - 1; i++) if (lngs[i + 1] - lngs[i] > maxGap) { maxGap = lngs[i + 1] - lngs[i]; gapStart = lngs[i]; gapEnd = lngs[i + 1]; }
-    const lats = points.map((p) => p.lat);
-    const norm = (l) => ((l + 540) % 360) - 180;
-    map.fitBounds(new google.maps.LatLngBounds({ lat: Math.min(...lats), lng: norm(gapEnd) }, { lat: Math.max(...lats), lng: norm(gapStart) }), 48);
-    // On narrow screens the whole arc cannot fit at minZoom; centre on where most photographs are instead.
+    const arc = Math.max(1, 360 - maxGap), norm = (l) => ((l + 540) % 360) - 180, lats = points.map((p) => p.lat);
+    const north = toW({ lat: Math.max(...lats), lng: 0 }).y, south = toW({ lat: Math.min(...lats), lng: 0 }).y;
+    // The left edge fades into the index (--map-fade): the view is fitted to the clear part, right of it.
+    const fade = parseFloat(getComputedStyle(page).getPropertyValue("--map-fade")) || 0;
+    const pad = 48, left = pad + fade, w = Math.max(1, canvas.clientWidth - left - pad), h = Math.max(1, canvas.clientHeight - pad * 2);
+    const zx = Math.log2((w / 256) * (360 / arc)), zy = Math.log2(h / 256 / Math.max(1e-6, south - north));
+    const least = map.get("minZoom") ?? 2, fits = zx >= least;
     const offsets = points.map((p) => ((p.lng - gapEnd) % 360 + 360) % 360);
-    const meanLng = norm(gapEnd + offsets.reduce((a, b) => a + b, 0) / offsets.length);
-    const meanLat = lats.reduce((a, b) => a + b, 0) / lats.length;
-    google.maps.event.addListenerOnce(map, "idle", () => {
-      const b = map.getBounds(); if (!b) return;
-      const visible = (((b.getNorthEast().lng() - b.getSouthWest().lng()) % 360) + 360) % 360 || 360;
-      if (visible < 360 - maxGap - 1) map.setCenter({ lat: meanLat, lng: meanLng });
+    const lng = fits ? norm(gapEnd + arc / 2) : norm(gapEnd + offsets.reduce((a, b) => a + b, 0) / offsets.length);
+    const lat = fromW({ x: 0.5, y: (north + south) / 2 }).lat, zoom = Math.max(least, Math.min(zx, zy, 6));
+    const shift = ((left - pad) / 2 / (256 * 2 ** zoom)) * 360; // the clear part's middle is right of the map's middle
+    map.moveCamera({ center: { lat, lng: norm(lng - shift) }, zoom });
+    google.maps.event.addListenerOnce(map, "idle", () => then?.());
+  }
+  // Web Mercator, in units of the world's width: where the camera actually moves.
+  const toW = (ll) => { const s = Math.sin((ll.lat * Math.PI) / 180); return { x: (ll.lng + 180) / 360, y: 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) }; };
+  const fromW = (w) => ({ lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * w.y))) * 180) / Math.PI, lng: ((((w.x * 360 - 180) + 540) % 360) - 180) });
+  const ll = (v) => (typeof v.lat === "function" ? { lat: v.lat(), lng: v.lng() } : v);
+  function stopFlight() { flight++; }
+  // Zoomed all the way out, the world still fills the map from top to bottom (no empty bands in a tall window).
+  function fillHeight() { map?.setOptions({ minZoom: Math.max(2, Math.log2(canvas.clientHeight / 256)) }); }
+  window.addEventListener("resize", fillHeight);
+  // One camera move to (center, zoom): the target travels straight across the screen to the middle while the map
+  // zooms, so it stays in view the whole way (a plain blend of centre and zoom would swing it off screen).
+  function flyTo(center, zoom, length) {
+    const run = ++flight, a = toW(ll(map.getCenter())), b = toW(ll(center)), z0 = map.getZoom(), z1 = Math.max(2, Math.min(21, zoom));
+    if (b.x - a.x > 0.5) b.x -= 1; else if (a.x - b.x > 0.5) b.x += 1; // the short way round
+    if (calm()) { map.moveCamera({ center, zoom: z1 }); return; }
+    const ms = length ?? Math.min(1100, 380 + 110 * Math.abs(z1 - z0)), t0 = performance.now();
+    const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+    const frame = (now) => {
+      if (run !== flight) return;
+      const k = Math.min(1, (now - t0) / ms), e = ease(k), z = z0 + (z1 - z0) * e;
+      const f = Math.pow(2, z0 - z) * (1 - e); // how far the target still is from the middle, on screen, as a share of where it began
+      map.moveCamera({ center: fromW({ x: b.x + (a.x - b.x) * f, y: b.y + (a.y - b.y) * f }), zoom: z });
+      if (k < 1) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+  function zoomToFit(bounds, pad = 80) {
+    const r = canvas.getBoundingClientRect(), w = Math.max(1, r.width - pad * 2), h = Math.max(1, r.height - pad * 2);
+    const ne = toW(ll(bounds.getNorthEast())), sw = toW(ll(bounds.getSouthWest()));
+    const fx = Math.max(1e-9, ((ne.x - sw.x) % 1 + 1) % 1 || 1e-9), fy = Math.max(1e-9, Math.abs(sw.y - ne.y));
+    return Math.min(Math.log2(w / 256 / fx), Math.log2(h / 256 / fy));
+  }
+  // Photographs about to come into view are fetched now, a few at a time, so they arrive as pictures.
+  const fetched = new Set(), queue = []; let fetching = 0;
+  function fetchIn(bounds, limit = 60) {
+    let n = 0;
+    for (const p of points) if (n < limit && !fetched.has(p.thumb) && bounds.contains({ lat: p.lat, lng: p.lng })) { fetched.add(p.thumb); queue.unshift(p.thumb); n++; }
+    pump();
+  }
+  function pump() {
+    while (fetching < 8 && queue.length) {
+      fetching++;
+      const im = new Image(); im.decoding = "async";
+      im.onload = im.onerror = () => { fetching--; pump(); };
+      im.src = queue.shift();
+    }
+  }
+
+  function mount(camera) {
+    canvas.replaceChildren();
+    map = new GMap(canvas, {
+      mapId: page.dataset.mapId || "DEMO_MAP_ID",
+      renderingType: RenderingType.VECTOR,
+      colorScheme: isDark() ? ColorScheme.DARK : ColorScheme.LIGHT,
+      backgroundColor: isDark() ? "#101214" : "#dde3e6",
+      center: camera?.center ?? { lat: 35.6586, lng: 139.7454 },
+      zoom: camera?.zoom ?? 3,
+      minZoom: 2,
+      disableDefaultUI: true, // zoom has its own buttons in the page (.map-zoom); phones pinch
+      gestureHandling: "greedy",
+      clickableIcons: false,
+      isFractionalZoomEnabled: true,
     });
-  }
+    // Not past the poles (the vector map would show blank space beyond them); east-west still wraps freely. Set once
+    // the first view is in place: as an option from the start it would make that view (across the Pacific) refuse
+    // to span the antimeridian.
+    const poles = () => map.setOptions({ restriction: { latLngBounds: { north: 85, south: -85, west: -180, east: 180 }, strictBounds: true } });
+    fillHeight();
+    if (camera?.type) map.setMapTypeId(camera.type);
+    else { let saved = null; try { saved = localStorage.getItem("mapType"); } catch {} if (saved === "hybrid") setType("hybrid"); }
+    if (!camera && points.length) overview(poles); else poles();
 
-  const clusterMarkers = new Set();
-  const clusterer = new MarkerClusterer({
-    map, markers,
-    algorithm: new SuperClusterAlgorithm({ radius: 70, maxZoom: 16 }),
-    renderer: {
-      render({ count, position, markers: ms }) {
-        const thumb = ms[0].__p.thumb, approx = ms.every((mk) => mk.__p.approx); // dashed only when nothing in it is exact
-        const m = new google.maps.Marker({ position, icon: cachedIcon(thumb, CLUSTER, count, approx) ?? dotIcon(CLUSTER), zIndex: 1000 + count, optimized: true });
-        m.__thumb = thumb; m.__count = count; m.__approx = approx;
-        if (cachedIcon(thumb, CLUSTER, count, approx)) m.__iconKey = `${thumb}|${CLUSTER}|${count}|${approx ? 1 : 0}|${isDark()}`; else wantIcon(m, thumb, CLUSTER, count, approx);
-        clusterMarkers.add(m);
-        m.addListener("map_changed", () => { if (!m.getMap()) clusterMarkers.delete(m); });
-        return m;
+    clusterer = new MarkerClusterer({
+      map, markers,
+      algorithm: new SuperClusterAlgorithm({ radius: 84, maxZoom: 16 }),
+      renderer: {
+        render({ count, position, markers: ms }) {
+          const approx = ms.every((mk) => mk.__p.approx); // dashed only when nothing in it is exact
+          const m = new AdvancedMarkerElement({ position, content: pin(ms[0].__p.thumb, CLUSTER, { count, approx }), gmpClickable: true });
+          front(m, 1000 + count);
+          return m;
+        },
       },
-    },
-    onClusterClick(_e, cluster, m) {
-      if (m.getZoom() >= 16) {
-        const ps = cluster.markers.map((mk) => mk.__p);
-        showStrip(ps, ps.every((p) => p.label === ps[0].label) ? pick(ps[0], "label") : ps.every((p) => p.slug === ps[0].slug) ? pick(ps[0], "series") : t().photographs(ps.length));
-      } else {
-        m.fitBounds(cluster.bounds, 80);
-      }
-    },
-  });
-  // Single markers get their thumbnail once they are actually on the map (the clusterer takes them off while clustered).
-  // Clusters are asked again too: a thumbnail that failed to load the first time gets another chance.
-  // Past the clusterer's maxZoom every marker is on the map; only the ones in view fetch their thumbnail.
-  // The clusterer itself (re)places markers on its own idle handler, so the pass runs again when it is done.
-  function refreshIcons() {
-    const b = map.getBounds();
-    const inView = (m) => m.getMap() && (!b || b.contains(m.getPosition()));
-    for (const m of markers) if (inView(m)) wantIcon(m, m.__p.thumb, PIN, undefined, m.__p.approx);
-    for (const m of clusterMarkers) if (inView(m)) wantIcon(m, m.__thumb, CLUSTER, m.__count, m.__approx);
-    warm();
+      onClusterClick(_e, cluster) {
+        const b = cluster.bounds, ne = b?.getNorthEast(), sw = b?.getSouthWest();
+        const span = b ? Math.max(Math.abs(ne.lat() - sw.lat()), Math.abs(ne.lng() - sw.lng())) : 0;
+        // Already as close as clusters go, or all in one spot (zooming would never split it): show the photographs.
+        if (map.getZoom() >= 16 || span < 0.0004) {
+          const ps = cluster.markers.map((mk) => mk.__p);
+          showStrip(ps, ps.every((p) => p.label === ps[0].label) ? pick(ps[0], "label") : ps.every((p) => p.slug === ps[0].slug) ? pick(ps[0], "series") : t().photographs(ps.length), cluster.position);
+        } else {
+          fetchIn(b);
+          flyTo(b.getCenter(), Math.min(17, zoomToFit(b)));
+        }
+      },
+    });
+    map.addListener("dragstart", stopFlight);
+    map.addListener("click", () => openPanel(false));
+    probe.setMap(map);
   }
-  map.addListener("idle", refreshIcons);
-  google.maps.event.addListener(clusterer, "clusteringend", refreshIcons);
 
-  function showStrip(ps, title) {
+  // --- The photographs at a place, in a panel along the bottom.
+  // The panel covers the bottom of the map: the place it is about is moved up above it if it would be hidden.
+  const probe = new google.maps.OverlayView();
+  probe.onAdd = probe.draw = probe.onRemove = () => {};
+  function keepAbovePanel(at) {
+    const proj = probe.getProjection(); if (!at || !proj) return;
+    const pt = proj.fromLatLngToContainerPixel(at), w = canvas.clientWidth, h = canvas.clientHeight, top = h - panel.offsetHeight - 44 - 24;
+    if (!pt || pt.x < 0 || pt.x > w || pt.y < 0 || pt.y > h) return; // only a place that is on screen is nudged
+    if (pt.y > top) map.panBy(0, pt.y - top + 24);
+  }
+  function openPanel(open) {
+    panel.toggleAttribute("data-open", open);
+    panel.setAttribute("aria-hidden", String(!open));
+  }
+  function showStrip(ps, title, at) {
+    if (panel.hasAttribute("data-open")) { strip.setAttribute("data-changing", ""); setTimeout(() => { fill(ps, title); strip.removeAttribute("data-changing"); }, 140); }
+    else fill(ps, title);
+    openPanel(true);
+    requestAnimationFrame(() => keepAbovePanel(at));
+  }
+  function fill(ps, title) {
     panelTitle.textContent = title;
     panelTitle.title = ps.every((p) => p.approx) ? t().approxTitle : "";
     panelTitle.dataset.approx = ps.every((p) => p.approx) ? t().approx : "";
@@ -220,26 +224,36 @@ async function init() {
       b.addEventListener("click", () => openLightbox(ps.map((q) => ({ id: q.id, base, sizes: q.sizes, w: q.w, h: q.h, exif: pick(q, "exif"), alt: pick(q, "label"), title: pick(q, "label"), page: q.page })), i));
       return b;
     }));
-    panel.hidden = false;
   }
-  // Map / Satellite. Styles only apply to the road map; hybrid keeps Google's own labels.
+
+  // --- Map / Satellite. The road map's look is the map ID's; satellite keeps Google's own labels.
   const typeButtons = [...page.querySelectorAll("[data-map-type]")];
-  function setType(t) {
-    map.setMapTypeId(t);
-    typeButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mapType === t)));
-    page.dataset.mapType = t;
-    try { localStorage.setItem("mapType", t); } catch {}
+  function setType(type) {
+    map.setMapTypeId(type);
+    typeButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mapType === type)));
+    page.dataset.mapType = type;
+    try { localStorage.setItem("mapType", type); } catch {}
   }
   typeButtons.forEach((b) => b.addEventListener("click", () => setType(b.dataset.mapType)));
-  let savedType = null; try { savedType = localStorage.getItem("mapType"); } catch {}
-  if (savedType === "hybrid") setType("hybrid");
 
-  panel.querySelector("[data-panel-close]").addEventListener("click", () => { panel.hidden = true; });
-  map.addListener("click", () => { panel.hidden = true; });
+  mount();
 
-  instance = { page, map };
-  if (import.meta.env.DEV) Object.assign(window, { __pmap: map, __pmapDebug: { ready, thumbs, iconCache, markers, clusterMarkers } }); // dev only: lets us drive the map from the console
+  // Zoom buttons: one level, as one camera move. A wheel or a drag takes over from any move in progress.
+  for (const b of page.querySelectorAll("[data-map-zoom]")) b.addEventListener("click", () => flyTo(map.getCenter(), Math.round(map.getZoom()) + Number(b.dataset.mapZoom), 320));
+  canvas.addEventListener("wheel", stopFlight, { passive: true });
+  panel.querySelector("[data-panel-close]").addEventListener("click", () => openPanel(false));
+  const onKey = (e) => { if (e.key === "Escape" && !document.body.hasAttribute("data-lb-open")) openPanel(false); };
+  document.addEventListener("keydown", onKey);
+  // The theme switch: the colour scheme is fixed when a map is made, so the map is made again where it was.
+  const themeWatch = new MutationObserver(() => {
+    const camera = { center: map.getCenter(), zoom: map.getZoom(), type: map.getMapTypeId() };
+    stopFlight(); clusterer.setMap(null); mount(camera);
+  });
+  themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  instance = { page, off: () => { document.removeEventListener("keydown", onKey); window.removeEventListener("resize", fillHeight); themeWatch.disconnect(); stopFlight(); } };
+  if (import.meta.env.DEV) Object.assign(window, { __pmap: () => map, __pmapDebug: { markers, clusterer: () => clusterer } }); // dev only: lets us drive the map from the console
 }
 
 document.addEventListener("astro:page-load", init);
-document.addEventListener("astro:before-swap", () => { instance = null; });
+document.addEventListener("astro:before-swap", () => { instance?.off?.(); instance = null; });

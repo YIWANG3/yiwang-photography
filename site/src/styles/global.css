@@ -8,7 +8,7 @@
   --font: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "Noto Serif CJK SC", "SimSun", serif;
   --gutter: clamp(16px, 3.4vw, 48px);
   --gap: clamp(16px, 2.4vw, 32px);
-  --aside: 248px;
+  --aside: 256px; /* 8px wider than it was, for the right padding below: the names keep their room */
   --measure: 60ch;
   /* Motion: one curve and four lengths for the whole site. The rules are in scripts/motion.js. */
   --ease: cubic-bezier(.32, .72, 0, 1);
@@ -41,7 +41,7 @@ svg { flex: none; }
 
 /* Shell: the archive index on the left, the work on the right. */
 .shell { display: grid; grid-template-columns: var(--aside) minmax(0, 1fr); min-height: 100dvh; }
-.index { position: sticky; top: 0; height: 100dvh; overflow: hidden; padding: clamp(22px, 3.2vh, 40px) 16px calc(22px + env(safe-area-inset-bottom, 0px)) var(--gutter); display: flex; flex-direction: column; gap: 28px; }
+.index { position: sticky; top: 0; height: 100dvh; overflow: hidden; padding: clamp(22px, 3.2vh, 40px) 24px calc(22px + env(safe-area-inset-bottom, 0px)) var(--gutter); display: flex; flex-direction: column; gap: 28px; }
 /* Wordmark and footer stay put; only the series list scrolls, with soft edges where it overflows. */
 .index-series { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .index-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 6px 0 6px 14px; margin: -6px 0 -6px -14px;
@@ -225,13 +225,22 @@ body[data-lb-open] { overflow: hidden; }
 /* Map page: the content column becomes the map; a strip of photos slides in at the bottom. */
 main:has(.map-page) { padding: 0; }
 .map-page { position: relative; height: 100dvh; min-height: 480px; }
+/* Beside the index the map lies a layer below it: the index casts a narrow, soft shadow onto the map, so the two
+   meet without a hard line and without washing the map's colours. The map script keeps the first view clear of it
+   (--map-fade). */
+@media (min-width: 901px) {
+  .map-page { --map-fade: 22px; --map-shade: rgba(0, 0, 0, .16); isolation: isolate; }
+  :root[data-theme="dark"] .map-page { --map-shade: rgba(0, 0, 0, .5); }
+  .map-page::before { content: ""; position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: var(--map-fade); pointer-events: none;
+    background: linear-gradient(to right, var(--map-shade), color-mix(in srgb, var(--map-shade) 35%, transparent) 45%, transparent); }
+}
 @media (max-width: 900px) { .map-page { height: calc(100dvh - 92px); } }
 .map-canvas { position: absolute; inset: 0; background: var(--line); }
 .map-notice { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 13px; color: var(--muted); }
 .map-notice code { font: 12px/1.4 ui-monospace, Menlo, monospace; color: var(--fg); }
 /* Centred and just above Google's own strip along the bottom (its logo on the left, the attribution on the right). */
 .map-legend { position: absolute; left: 50%; translate: -50% 0; bottom: 30px; width: max-content; max-width: calc(100% - 28px); text-align: center; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(8px); padding: 4px 8px; border-radius: 4px; pointer-events: none; }
-.map-panel { position: absolute; left: 50%; bottom: 44px; translate: -50% 0; width: max-content; max-width: min(820px, 100% - 28px); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .18); }
+.map-panel { position: absolute; left: 50%; bottom: 44px; translate: -50% 0; z-index: 2; visibility: hidden; opacity: 0; transform: translateY(12px) scale(.98); transform-origin: 50% 100%; transition: opacity .2s ease-out, transform .32s var(--ease), visibility 0s .32s; width: max-content; max-width: min(820px, 100% - 28px); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .18); }
 .map-panel header { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 8px; }
 .map-panel-title { font-size: 13px; font-weight: 500; }
 .map-panel-title[data-approx]:not([data-approx=""])::after { content: attr(data-approx); margin-left: 8px; font-size: 11px; font-weight: 300; color: var(--muted); }
@@ -245,7 +254,17 @@ main:has(.map-page) { padding: 0; }
 .map-strip button:hover { color: var(--fg); }
 .map-strip button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .map-strip { --h: 96px; } .map-strip:has(> :only-child) { --h: 160px; } }
-.map-panel:not([hidden]) ~ .map-legend { opacity: 0; }
+.map-panel[data-open] { visibility: visible; opacity: 1; transform: none; transition: opacity .2s ease-out, transform .32s var(--ease), visibility 0s; }
+.map-panel[data-open] ~ .map-legend { opacity: 0; }
+.map-legend { transition: opacity .2s ease-out; }
+.map-strip { transition: opacity .16s ease-out; }
+.map-strip[data-changing] { opacity: 0; }
+/* Zoom, in the site's own look (Google's white buttons clashed with the dark map). Phones pinch instead. */
+.map-zoom { position: absolute; right: 14px; bottom: 34px; display: grid; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
+.map-zoom button { width: 36px; height: 36px; display: grid; place-items: center; color: var(--muted); transition: color var(--t-quick), background-color var(--t-quick); }
+.map-zoom button + button { border-top: 1px solid var(--line); }
+.map-zoom button:hover { color: var(--fg); background: var(--hover); }
+@media (hover: none) { .map-zoom { display: none; } }
 
 /* Map / Satellite switch */
 .map-type { position: absolute; top: 14px; right: 14px; display: inline-flex; padding: 3px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
@@ -387,3 +406,27 @@ body::before {
 .cin[data-story] :is(.cin-segs, .cin-head, .cin-ctl, .cin-cap) { transition: opacity .2s ease-out; }
 .cin[data-story][data-holding] :is(.cin-segs, .cin-head, .cin-ctl, .cin-cap) { opacity: 0 !important; }
 .cin[data-story][data-holding]::before { opacity: 0; }
+
+/* Map markers (scripts/map.js): a photograph in a ring, centred on its place; a cluster carries its count. They fade
+   and grow in as they appear (a cluster splitting, a new one forming) and grow a little under the pointer. */
+:root { --pm-ring: #fff; --pm-empty: #dcdbd5; --pm-dash: #6b6b66; --pm-badge: #1b1b1a; --pm-badge-fg: #fff; }
+:root[data-theme="dark"] { --pm-ring: #2a2b2e; --pm-empty: #3a3b3e; --pm-dash: #9a9b9e; --pm-badge: #f7f6f3; --pm-badge-fg: #1b1b1a; }
+.pm-at { transform: translateY(50%); }
+.pm { --s: 44px; position: relative; width: var(--s); height: var(--s); padding: 2px; border-radius: 50%; background: var(--pm-ring); box-shadow: 0 3px 10px rgba(0, 0, 0, .35); cursor: pointer;
+  animation: pm-in .34s var(--ease) both; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+.pm img { display: block; width: 100%; height: 100%; max-width: none; border-radius: 50%; object-fit: cover; background: var(--pm-empty); opacity: 0; transition: opacity .3s ease-out; }
+.pm img.on { opacity: 1; }
+.pm-approx::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px dashed var(--pm-dash); pointer-events: none; }
+.pm b { position: absolute; top: -5px; right: -9px; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--pm-badge); color: var(--pm-badge-fg);
+  font: 500 11px/20px system-ui, -apple-system, sans-serif; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+@media (hover: hover) { .pm:hover { transform: scale(1.12); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); } }
+@keyframes pm-in { from { opacity: 0; transform: scale(.55); } }
+@media (prefers-reduced-motion: reduce) { .pm { animation-name: pm-fade; } @keyframes pm-fade { from { opacity: 0; } } }
+/* The marker's own element takes focus when clicked: no square box for a click, a ring around the photograph for the keyboard. */
+gmp-advanced-marker:focus { outline: none; }
+gmp-advanced-marker:focus-visible .pm { box-shadow: 0 0 0 3px var(--fg), 0 3px 10px rgba(0, 0, 0, .35); }
+/* The road map in the site's own quiet colours: Google's default palette is muted and warmed to sit with the page
+   (the photographs on it, which are not part of the map's canvas, keep their colour). A map ID's own cloud style
+   could do this instead; until there is one, this does. Satellite is left as it is. */
+:root[data-theme="light"] .map-page:not([data-map-type="hybrid"]) .gm-style canvas { filter: saturate(.42) sepia(.12) brightness(1.03) contrast(.96); }
+:root[data-theme="dark"] .map-page:not([data-map-type="hybrid"]) .gm-style canvas { filter: saturate(.5) brightness(.92); }
