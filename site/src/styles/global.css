@@ -54,9 +54,9 @@ a:focus-visible { border-radius: 4px; }
 .wordmark { font-weight: 500; font-size: 22px; line-height: 1.25; letter-spacing: 0; max-width: 9em; display: inline-block; }
 .index-label { display: block; width: max-content; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; font-weight: 400; } /* a link to All series, deliberately without a hover style */
 
-.series-list { display: grid; gap: 1px; font-size: 15px; }
+.series-list { display: grid; gap: 1px; font-size: 14px; }
 .series-list a { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: var(--muted); padding: 5px 0; transition: color var(--t-quick); position: relative; }
-.series-list .n { font-variant-numeric: tabular-nums; font-weight: 300; font-size: 12.5px; }
+.series-list .n { font-variant-numeric: tabular-nums; font-weight: 300; font-size: 11.5px; }
 .series-list a[aria-current="page"] { color: var(--fg); }
 .series-list a[aria-current="page"]::before { content: ""; position: absolute; left: -14px; top: 10px; bottom: 10px; width: 2px; border-radius: 1px; background: var(--fg); }
 @media (hover: hover) { .series-list a:hover { color: var(--fg); } }
@@ -113,15 +113,16 @@ main { padding: clamp(22px, 3.2vh, 40px) var(--gutter) clamp(48px, 8vw, 96px) cl
   .side-scroll::-webkit-scrollbar { display: none; }
   .side-scroll { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
   .side .index-label { margin-bottom: 6px; }
-  .side .series-list { font-size: 20px; gap: 0; }
-  .side .series-list a { padding: 8px 0; }
-  .side .series-list .n { font-size: 14px; }
+  /* A step above the desktop index, not a shout: rows stay at least 40px tall, so they are still easy to tap. */
+  .side .series-list { font-size: 16px; gap: 0; }
+  .side .series-list a { padding: 9px 0; }
+  .side .series-list .n { font-size: 12px; }
   .side .series-list a[aria-current="page"]::before { left: -16px; top: 13px; bottom: 13px; }
-  .side .pages { font-size: 16px; gap: 12px; letter-spacing: 0; }
-  .side .elsewhere { font-size: 15px; gap: 12px; padding-top: 18px; }
+  .side .pages { font-size: 14px; gap: 12px; letter-spacing: 0; }
+  .side .elsewhere { font-size: 14px; gap: 12px; padding-top: 18px; }
   .side-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
   .side-foot .copyright { font-size: 11px; }
-  .side .lang-switch { font-size: 15px; margin-top: -14px; }
+  .side .lang-switch { font-size: 14px; margin-top: -14px; }
   html.no-scroll { overflow: hidden; }
   main { padding-left: var(--gutter); padding-top: 20px; }
 }
