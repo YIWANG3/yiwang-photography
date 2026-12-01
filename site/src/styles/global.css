@@ -229,7 +229,8 @@ main:has(.map-page) { padding: 0; }
 .map-canvas { position: absolute; inset: 0; background: var(--line); }
 .map-notice { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 13px; color: var(--muted); }
 .map-notice code { font: 12px/1.4 ui-monospace, Menlo, monospace; color: var(--fg); }
-.map-legend { position: absolute; left: 14px; bottom: 14px; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(8px); padding: 4px 8px; border-radius: 4px; pointer-events: none; }
+/* Centred and just above Google's own strip along the bottom (its logo on the left, the attribution on the right). */
+.map-legend { position: absolute; left: 50%; translate: -50% 0; bottom: 30px; width: max-content; max-width: calc(100% - 28px); text-align: center; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(8px); padding: 4px 8px; border-radius: 4px; pointer-events: none; }
 .map-panel { position: absolute; left: 50%; bottom: 44px; translate: -50% 0; width: max-content; max-width: min(820px, 100% - 28px); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .18); }
 .map-panel header { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 8px; }
 .map-panel-title { font-size: 13px; font-weight: 500; }
