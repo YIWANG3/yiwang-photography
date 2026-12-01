@@ -1,7 +1,8 @@
-# How the site presents the series. The series themselves are the folder collections of the AfterFrame catalog
-# that is open when `npm run import` runs: every collection is published, in the sidebar's order, titled by its
-# name, unless it is listed under afterframe.skip. Nothing here needs editing when a collection is added,
-# renamed or reordered in AfterFrame.
+# How the site presents the series. The series themselves are the collections inside the publishing folder
+# (afterframe.folder) of the AfterFrame catalog that is open when `npm run import` runs: every collection there
+# is published, in the sidebar's order, titled by its name, unless it is listed under afterframe.skip. Collections
+# outside that folder are never published. Nothing here needs editing when a collection is added, renamed or
+# reordered in AfterFrame.
 site:
   title: yi.wang photography
   series_order: newest_first # or afterframe (the catalog's sidebar order)
@@ -17,10 +18,12 @@ site:
       url: https://www.douyin.com/user/MS4wLjABAAAA3UmSB3k8i75xRUVQDZALM63y1S9W5dQ6u-Z6CXv03Pg
       icon: douyin
 
-# The AfterFrame app to read. skip: collections that are working folders, not series; skip_pattern: the same by
-# naming convention — anything starting with a six-digit date ("261108 Twin Peaks｜…") is work in progress.
+# The AfterFrame app to read. folder: the folder whose collections are the series (only its direct children);
+# skip: collections in it that are working folders, not series; skip_pattern: the same by naming convention —
+# anything starting with a six-digit date ("261108 Twin Peaks｜…") is work in progress.
 afterframe:
   port: 41706
+  folder: yiwang-photography 发布
   skip_pattern: "^\\d{6} "
   skip:
     - Amusement Park (old)
@@ -41,6 +44,7 @@ equipment:
   EF70-200mm f/2.8L IS II USM: EF 70-200mm f/2.8L II
   EF70-200mm f/2.8L IS II USM +2x III: EF 70-200mm f/2.8L II + 2x
   TS-E17mm f/4L: TS-E 17mm f/4L
+  OPPO Find X9 Ultra wide camera 23mm f/1.5: Wide 23mm f/1.5
   OPPO Find X9 Ultra tele camera 70mm f/2.2: Tele 70mm f/2.2
   OPPO Find X9 Ultra tele camera 230mm f/3.5: Tele 230mm f/3.5
 
@@ -316,6 +320,9 @@ galleries:
     zh: { title: 西雅图 }
   - collection: Davenport
     zh: { title: 达文波特 }
+  - collection: Davenport Trees
+    place: Davenport, California
+    zh: { title: 达文波特的树, place: 加州达文波特 }
   - collection: The Edge
     zh: { title: The Edge 观景台 }
   - collection: Amusement Park

@@ -1,5 +1,5 @@
-// AfterFrame source: every folder collection in the open catalog is a series, in the sidebar's order, unless
-// galleries.yaml skips it. The members' originals stay where they are on disk; this import reads each file
+// AfterFrame source: every collection inside the publishing folder of the open catalog (afterframe.folder in
+// galleries.yaml) is a series, in the sidebar's order, unless galleries.yaml skips it. The members' originals stay where they are on disk; this import reads each file
 // once (content hash, oriented size, perceptual hash, EXIF with GPS) and remembers the result by path, size
 // and mtime, so later imports only touch new or changed photos. Output: .cache/originals/<slug>/index.json
 // in the shared layout (publisher/src/cache.mjs), plus a refreshed on-site match so an old map photo that is
@@ -23,7 +23,7 @@ export async function importAfterframe({ cacheDir, port, config, log = console.l
   const skip = new Set(config.afterframe?.skip ?? []);
   const skipPattern = config.afterframe?.skip_pattern ? new RegExp(config.afterframe.skip_pattern) : null;
   const overrides = new Map(config.galleries.map((g) => [g.collection, g]));
-  const all = (await af.collections()).filter((c) => c.kind === "manual").sort((a, b) => a.sort_order - b.sort_order);
+  const all = inFolder(await af.collections(), config.afterframe?.folder).filter((c) => c.kind === "manual").sort((a, b) => a.sort_order - b.sort_order);
   const skipped = all.filter((c) => skip.has(c.name) || skipPattern?.test(c.name));
   const collections = all.filter((c) => !skipped.includes(c));
   log(`AfterFrame ${info.version}: ${collections.length} collections to publish${skipped.length ? `, ${skipped.length} skipped (${skipped.map((c) => c.name).join(", ")})` : ""}`);
@@ -80,6 +80,20 @@ export async function importAfterframe({ cacheDir, port, config, log = console.l
   if (matched != null) log(`on-site: ${matched} map photos are also gallery photos (published once)`);
   await writeFile(path.join(cacheDir, "afterframe.json"), JSON.stringify({ imported_at: new Date().toISOString(), galleries }, null, 1));
   return galleries;
+}
+
+// The collections directly inside the folder named `folder` (all of them when no folder is set). Anything kept
+// outside that folder — working sets, smart collections — is never published.
+function inFolder(collections, folder) {
+  if (!folder) return collections;
+  const found = collections.filter((c) => c.name === folder);
+  if (found.length !== 1) {
+    const top = collections.filter((c) => !c.parent_collection_id).map((c) => c.name);
+    throw new Error(found.length
+      ? `${found.length} AfterFrame collections are named "${folder}" (afterframe.folder in galleries.yaml); rename all but one`
+      : `AfterFrame has no folder named "${folder}" (afterframe.folder in galleries.yaml). Top level: ${top.join(", ")}`);
+  }
+  return collections.filter((c) => c.parent_collection_id === found[0].collection_id);
 }
 
 // Everything render and the matcher need from one original, read once.

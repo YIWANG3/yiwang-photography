@@ -7,18 +7,19 @@ AfterFrame stays read-only: it is where photos are selected; everything about pu
 
 ```bash
 npm install
-npm run import               # AfterFrame must be open: its folder collections → .cache/originals/<slug>/index.json
+npm run import               # AfterFrame must be open: the publishing folder's collections → .cache/originals/<slug>/index.json
 npm run import:onsite        # one-time: the on-site.photos archive (real GPS, address, EXIF) → .cache/originals/on-site
 npm run render               # originals → site/public/i/<id>/<w>.webp (+ og.jpg per cover, for link previews) + site/src/data/manifest.json (--mock for placeholders)
 npm run dev                  # http://127.0.0.1:4321
 ```
 
 `npm run import` talks to the running AfterFrame app over MCP (port 41706; `AFTERFRAME_MCP_PORT` or
-`afterframe.port` in galleries.yaml for a dev build). Every folder collection of the open catalog is a series,
-in the sidebar's order, titled by its name; the originals stay on disk and are read once each (content hash,
+`afterframe.port` in galleries.yaml for a dev build). Every collection inside the catalog's publishing folder
+(`afterframe.folder`, today "yiwang-photography 发布") is a series, in the sidebar's order, titled by its name;
+collections outside it (working sets, smart collections) are never published; the originals stay on disk and are read once each (content hash,
 size, perceptual hash, EXIF with GPS), so a second import only touches new photos. Photos flagged **P** in
 AfterFrame open their series (the first one is the cover); the rest follow by capture time. Publishing a new
-series = make a collection in AfterFrame, then `npm run import && npm run render && npm run deploy`.
+series = make a collection in that folder in AfterFrame, then `npm run import && npm run render && npm run deploy`.
 `npm run sync-images -- --prune` (after a deploy) deletes images the current site no longer references from
 the bucket and the local render folder; `--dry-run` only counts them.
 

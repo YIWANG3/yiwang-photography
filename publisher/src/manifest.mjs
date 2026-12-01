@@ -20,9 +20,11 @@ export const GalleriesConfig = z.object({
     // dates needs `year` or goes last); afterframe: the sidebar order of the catalog.
     series_order: z.enum(["newest_first", "afterframe"]).default("newest_first"),
   }),
-  // The AfterFrame app the import reads from. Every folder collection becomes a series unless skipped here.
+  // The AfterFrame app the import reads from. Every collection directly inside `folder` becomes a series unless
+  // skipped here; without `folder`, every collection of the catalog does.
   afterframe: z.object({
     port: z.number().int().default(41706),
+    folder: z.string().min(1).optional(),                // the AfterFrame folder that holds the series, exact name
     skip: z.array(z.string()).default([]),               // collection names that are not series
     skip_pattern: z.string().default("^\\d{6} "),      // regex: working folders by naming convention ("261108 …")
   }).default({}),
