@@ -37,14 +37,18 @@ ul { padding: 0; list-style: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: inherit; }
 summary { list-style: none; cursor: pointer; } summary::-webkit-details-marker { display: none; }
 svg { flex: none; }
-:focus-visible { outline: 1.5px solid var(--fg); outline-offset: 3px; border-radius: 2px; }
+/* Keyboard focus: a ring that follows the element's own shape (a round button stays round); text links get softly
+   rounded corners. On the black of the viewer and the slideshow the ring is white. */
+:focus-visible { outline: 1.5px solid var(--fg); outline-offset: 3px; }
+a:focus-visible { border-radius: 4px; }
+.lb :focus-visible, .cin :focus-visible { outline-color: #fff; }
 
 /* Shell: the archive index on the left, the work on the right. */
 .shell { display: grid; grid-template-columns: var(--aside) minmax(0, 1fr); min-height: 100dvh; }
 .index { position: sticky; top: 0; height: 100dvh; overflow: hidden; padding: clamp(22px, 3.2vh, 40px) 24px calc(22px + env(safe-area-inset-bottom, 0px)) var(--gutter); display: flex; flex-direction: column; gap: 28px; }
 /* Wordmark and footer stay put; only the series list scrolls, with soft edges where it overflows. */
 .index-series { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.index-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 6px 0 6px 14px; margin: -6px 0 -6px -14px;
+.index-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 6px 6px 6px 14px; margin: -6px -6px -6px -14px; /* room for the focus ring on every side */
   mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 14px), transparent); }
 .index-scroll::-webkit-scrollbar { display: none; }
 .wordmark { font-weight: 500; font-size: 22px; line-height: 1.25; letter-spacing: 0; max-width: 9em; display: inline-block; }
@@ -105,7 +109,7 @@ main { padding: clamp(22px, 3.2vh, 40px) var(--gutter) clamp(48px, 8vw, 96px) cl
   .side-head .wordmark { font-size: 18px; max-width: none; }
   .side-head .ib { width: 40px; height: 40px; margin-right: -10px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--fg); -webkit-tap-highlight-color: transparent; }
   .side-head .ib:active { background: var(--hover); }
-  .side-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: grid; gap: 30px; align-content: start; padding: 2px 0 20px 16px; margin-left: -16px; }
+  .side-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: grid; gap: 30px; align-content: start; padding: 2px 6px 20px 16px; margin: 0 -6px 0 -16px; }
   .side-scroll::-webkit-scrollbar { display: none; }
   .side-scroll { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
   .side .index-label { margin-bottom: 6px; }
