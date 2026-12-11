@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import sharp from "sharp";
 import YAML from "yaml";
-import { GalleriesConfig, Manifest } from "./manifest.mjs";
+import { GalleriesConfig, Manifest, Review2026Config } from "./manifest.mjs";
 import { readIndex, itemPath } from "./cache.mjs";
 import { readOnsiteOverrides } from "./sources/onsite.mjs";
 import { gearOf } from "./equipment.mjs";
@@ -24,7 +24,7 @@ const DARK_BELOW = 80;
 const SHARE_EDGE = 1200; // long edge of a cover's link-preview JPEG
 const RECENT = 36, RECENT_PER_SERIES = 3; // Recent = the newest dated photos, no series taking more than its share // median mean-luminance (0–255) under which a series is presented on a dark page
 
-export async function render({ cacheDir, galleries: galleriesPath, outDir, manifest: manifestPath, imageBase, force, mock = false, log = console.log }) {
+export async function render({ cacheDir, galleries: galleriesPath, review2026: reviewPath, outDir, manifest: manifestPath, imageBase, force, mock = false, log = console.log }) {
   const config = GalleriesConfig.parse(YAML.parse(await readFile(galleriesPath, "utf8")));
   await mkdir(outDir, { recursive: true });
   await mkdir(path.dirname(manifestPath), { recursive: true });
@@ -119,6 +119,83 @@ export async function render({ cacheDir, galleries: galleriesPath, outDir, manif
     galleries.splice(0, galleries.length, ...visible, ...hidden);
   }
 
+  let review2026;
+  if (reviewPath && existsSync(reviewPath)) {
+    const revIndex = await readIndex(cacheDir, "review-2026");
+    if (revIndex && revIndex.items?.length) {
+      const revCfg = Review2026Config.parse(YAML.parse(await readFile(reviewPath, "utf8")));
+      const byStem = new Map(revIndex.items.map((it) => [it.stem, it]));
+      const renderedByStem = new Map();
+      await runPool(revIndex.items.map((it) => async () => {
+        const file = itemPath(cacheDir, revIndex, it);
+        let buf = null, id = it.id, w = it.w, h = it.h;
+        if (!id || !w || !h) {
+          buf = await readFile(file);
+          id ??= createHash("sha1").update(buf).update(`v${RENDER_VERSION}`).digest("hex").slice(0, 12);
+          [w, h] = orientedSize(await sharp(buf, { failOn: "none" }).metadata());
+        }
+        const dir = path.join(outDir, id);
+        const longEdge = Math.max(w, h);
+        const sizes = LADDER.filter((s) => s < longEdge);
+        if (sizes.length === 0 || (longEdge < LADDER.at(-1) && longEdge - sizes.at(-1) > 200)) sizes.push(longEdge);
+        const outputs = [];
+        let master = null;
+        for (const s of [...sizes].reverse()) {
+          const out = path.join(dir, `${s}.webp`);
+          if (!force && existsSync(out) && (await stat(out)).size > 0) { reused++; outputs.unshift(s); continue; }
+          if (!master) {
+            buf ??= await readFile(file);
+            const top = sizes.at(-1);
+            const { data, info } = await sharp(buf, { failOn: "none" }).rotate().resize({ width: top, height: top, fit: "inside", withoutEnlargement: true }).raw().toBuffer({ resolveWithObject: true });
+            master = { data, raw: { width: info.width, height: info.height, channels: info.channels } };
+          }
+          await mkdir(dir, { recursive: true });
+          let pipe = sharp(master.data, { raw: master.raw }).resize({ width: s, height: s, fit: "inside", withoutEnlargement: true });
+          if (s <= 1200) pipe = pipe.sharpen({ sigma: 0.6 });
+          await pipe.webp({ quality: s <= 480 ? 80 : 82, effort: 4 }).toFile(out);
+          rendered++;
+          outputs.unshift(s);
+        }
+        const { tint } = await light(path.join(dir, `${outputs[0]}.webp`));
+        renderedByStem.set(it.stem, {
+          id, stem: it.stem, w, h,
+          shape: w > h * 1.05 ? "landscape" : h > w * 1.05 ? "portrait" : "square",
+          sizes: outputs, alt: it.alt || "", exif: it.exif ?? null, geo: it.geo ?? null,
+          place: null, zh_place: null, taken: it.taken ?? null, mock: false, tint,
+          caption: "", zh_caption: "", series: null,
+        });
+      }), CONCURRENCY);
+
+      const enrichItem = (p) => {
+        const base = renderedByStem.get(p.stem);
+        if (!base) return null;
+        return {
+          ...base,
+          place: p.place ?? null,
+          zh_place: p.zh_place ?? null,
+          caption: p.caption ?? "",
+          zh_caption: p.zh_caption ?? "",
+          series: p.series ?? null,
+          alt: p.caption || p.place || base.alt,
+        };
+      };
+      const chapters = revCfg.chapters.map((ch) => ({
+        id: ch.id, numeral: ch.numeral, months: ch.months, title: ch.title, subtitle: ch.subtitle, zh: ch.zh,
+        items: ch.photos.map(enrichItem).filter(Boolean),
+      })).filter((ch) => ch.items.length > 0);
+      const heroMeta = revCfg.chapters.flatMap((c) => c.photos).find((p) => p.stem === revCfg.hero) ?? { stem: revCfg.hero };
+      const heroItem = enrichItem(heroMeta) ?? chapters[0]?.items[0];
+      if (heroItem && chapters.length) {
+        const share = await shareImage(outDir, heroItem, force);
+        review2026 = {
+          year: revCfg.year, title: revCfg.title, subtitle: revCfg.subtitle, zh: revCfg.zh,
+          hero: heroItem, share, stats: revIndex.stats, chapters,
+        };
+        log(`  review-2026: ${chapters.reduce((n, c) => n + c.items.length, 0)} curated photos across ${chapters.length} chapters`);
+      }
+    }
+  }
+
   const manifest = Manifest.parse({
     version: 1,
     generated_at: new Date().toISOString(),
@@ -127,6 +204,7 @@ export async function render({ cacheDir, galleries: galleriesPath, outDir, manif
     // Recent = the newest photographs by capture time, at most RECENT_PER_SERIES from any one series, once most
     // of the archive carries a capture time.
     recent: [...new Set(dated.length >= recent.length ? newest(dated) : recent)].slice(0, RECENT),
+    ...(review2026 ? { review2026 } : {}),
   });
   await writeFile(manifestPath, JSON.stringify(manifest, null, 1));
   const all = galleries.flatMap((g) => g.items);

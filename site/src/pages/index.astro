@@ -1,12 +1,43 @@
 ---
+import "@fontsource/poppins/100.css";
+import "@fontsource/poppins/200.css";
 import Base from "../layouts/Base.astro";
 import Pic from "../components/Pic.astro";
 import L from "../components/L.astro";
 import Icon from "../components/Icon.astro";
-import { galleries, itemById, yearOf } from "../lib/data.js";
+import { galleries, review2026, itemById, yearOf } from "../lib/data.js";
 import { tr } from "../i18n/ui.js";
+
+const reviewItems = review2026 ? review2026.chapters.flatMap((c) => c.items) : [];
+const reviewPick = (stem: string) => reviewItems.find((it) => it.stem === stem);
+const bannerCollage = [
+  reviewPick("0Y1A9024-Enhanced-NR-Edit"),
+  reviewPick("B0031597"),
+  reviewPick("_81A0654"),
+  reviewPick("IMG20261101164913"),
+].filter(Boolean);
 ---
 <Base current="work">
+  {review2026 && bannerCollage.length > 0 && (
+    <a class="review-entry" href="/2026/">
+      <div class="review-entry-bg" aria-hidden="true">
+        {bannerCollage.map((it) => (
+          <Pic item={it} sizes="(max-width: 900px) 25vw, 20vw" alt="" loading="eager" fetchpriority="high" />
+        ))}
+      </div>
+      <div class="review-entry-scrim"></div>
+      <div class="review-entry-body">
+        <div class="review-entry-top">
+          <span class="review-entry-year">2026</span>
+          <span class="review-entry-kicker"><L en="25 SELECTED WORKS" zh="精选 25 帧" /></span>
+        </div>
+        <div class="review-entry-row">
+          <p class="review-entry-quote"><L en="Year in Light" zh="光影选集" /></p>
+          <span class="review-entry-cta"><L en="View selection" zh="翻阅选集" /> <span class="arrow" aria-hidden="true">→</span></span>
+        </div>
+      </div>
+    </a>
+  )}
   <div class="covers">
     {galleries.map((g, i) => {
       const cover = itemById(g.cover) ?? g.items[0];

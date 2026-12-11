@@ -1,10 +1,12 @@
 ---
+import "@fontsource/poppins/100.css";
+import "@fontsource/poppins/200.css";
 import "../styles/global.css";
 import { ClientRouter } from "astro:transitions";
 import Icon from "../components/Icon.astro";
 import Cinema from "../components/Cinema.astro";
 import L from "../components/L.astro";
-import { site, galleries, shareImage, itemById, src, build } from "../lib/data.js";
+import { site, galleries, review2026, shareImage, itemById, src, build } from "../lib/data.js";
 import { tr } from "../i18n/ui.js";
 
 interface Props { title?: string; titleZh?: string; description?: string; tone?: "light" | "dark"; current?: string; image?: { url: string; w: number; h: number } | null }
@@ -18,6 +20,14 @@ const isCur = (key: string) => (current === key ? "page" : undefined);
 const links = site.links ?? [];
 // What resting on a series in the index pops up (scripts/peek.js): a small picture of its cover.
 const peekOf = (g: any) => { const c = itemById(g.cover) ?? g.items[0]; return { "data-peek": src(c, c.sizes[0]), "data-peek-ar": (c.w / c.h).toFixed(4) }; };
+const reviewItems = review2026 ? review2026.chapters.flatMap((c: any) => c.items) : [];
+const reviewPick = (stem: string) => reviewItems.find((it: any) => it.stem === stem);
+const annualCollage = [
+  reviewPick("0Y1A9024-Enhanced-NR-Edit"),
+  reviewPick("B0031597"),
+  reviewPick("_81A0654"),
+  reviewPick("IMG20261101164913"),
+].filter(Boolean);
 ---
 <!doctype html>
 <html lang="en" data-tone={tone}>
@@ -64,6 +74,25 @@ const peekOf = (g: any) => { const c = itemById(g.cover) ?? g.items[0]; return {
     <div class="shell">
       <aside class="index" transition:persist="index" aria-label="Archive" data-zh-aria-label="目录">
         <a class="wordmark" href="/">{site.title}</a>
+
+        {review2026 && annualCollage.length > 0 && (
+          <a class="annual-card" href="/2026/" data-slug="2026" aria-current={isCur("2026")}>
+            <span class="annual-card-collage" aria-hidden="true">
+              {annualCollage.map((it: any) => (
+                <img src={src(it, it.sizes[0])} width={it.w} height={it.h} alt="" decoding="async" />
+              ))}
+            </span>
+            <span class="annual-card-scrim" aria-hidden="true"></span>
+            <span class="annual-card-top">
+              <span class="annual-card-year">2026</span>
+              <span class="annual-card-tag"><L en="ANNUAL" zh="年度特辑" /></span>
+            </span>
+            <span class="annual-card-foot">
+              <span class="annual-card-title"><L en="Year in Light" zh="光影选集" /></span>
+              <span class="annual-card-arrow" aria-hidden="true">→</span>
+            </span>
+          </a>
+        )}
 
         <nav class="index-series" aria-label="Series" data-zh-aria-label="系列">
           <a class="index-label" href="/" aria-label="All series" data-zh-aria-label="全部系列"><L en="Series" zh="系列" /></a>
@@ -118,6 +147,24 @@ const peekOf = (g: any) => { const c = itemById(g.cover) ?? g.items[0]; return {
               <button type="button" class="ib" data-side-close aria-label="Close menu" data-zh-aria-label="关闭菜单"><Icon name="close" size={20} /></button>
             </div>
             <div class="side-scroll">
+              {review2026 && annualCollage.length > 0 && (
+                <a class="annual-card" href="/2026/" data-slug="2026" aria-current={isCur("2026")}>
+                  <span class="annual-card-collage" aria-hidden="true">
+                    {annualCollage.map((it: any) => (
+                      <img src={src(it, it.sizes[0])} width={it.w} height={it.h} alt="" decoding="async" />
+                    ))}
+                  </span>
+                  <span class="annual-card-scrim" aria-hidden="true"></span>
+                  <span class="annual-card-top">
+                    <span class="annual-card-year">2026</span>
+                    <span class="annual-card-tag"><L en="ANNUAL" zh="年度特辑" /></span>
+                  </span>
+                  <span class="annual-card-foot">
+                    <span class="annual-card-title"><L en="Year in Light" zh="光影选集" /></span>
+                    <span class="annual-card-arrow" aria-hidden="true">→</span>
+                  </span>
+                </a>
+              )}
               <nav aria-label="Series" data-zh-aria-label="系列">
                 <a class="index-label" href="/" aria-label="All series" data-zh-aria-label="全部系列"><L en="Series" zh="系列" /></a>
                 <ul class="series-list" data-series-list>

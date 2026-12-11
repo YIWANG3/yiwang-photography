@@ -10,6 +10,7 @@ export const build = Date.now().toString(36);
 export const galleries = manifest.galleries.filter((g) => !g.hidden);
 export const allGalleries = manifest.galleries;
 export const recentIds = manifest.recent;
+export const review2026 = manifest.review2026 ?? null;
 
 const byId = new Map();
 for (const g of manifest.galleries) for (const it of g.items) byId.set(it.id, { ...it, gallery: g });

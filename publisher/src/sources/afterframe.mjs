@@ -5,11 +5,14 @@
 // in the shared layout (publisher/src/cache.mjs), plus a refreshed on-site match so an old map photo that is
 // also a gallery photo is published once.
 import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
+import YAML from "yaml";
 import { AfterFrame } from "../afterframe.mjs";
 import { RENDER_VERSION } from "../render.mjs";
+import { Review2026Config } from "../manifest.mjs";
 import { toHex } from "../cache.mjs";
 import { describe } from "../exif.mjs";
 import { dhash, rematchOnsite } from "./onsite.mjs";
@@ -17,13 +20,14 @@ import { dhash, rematchOnsite } from "./onsite.mjs";
 const DECODABLE = /\.(jpe?g|png|tiff?|webp)$/i;
 const CONCURRENCY = 3; // the originals are large (100 MP Hasselblad JPEGs) and may sit on a USB drive
 
-export async function importAfterframe({ cacheDir, port, config, log = console.log }) {
+export async function importAfterframe({ cacheDir, port, config, reviewConfigPath, log = console.log }) {
   const af = new AfterFrame({ port });
   const info = await af.connect();
   const skip = new Set(config.afterframe?.skip ?? []);
   const skipPattern = config.afterframe?.skip_pattern ? new RegExp(config.afterframe.skip_pattern) : null;
   const overrides = new Map(config.galleries.map((g) => [g.collection, g]));
-  const all = inFolder(await af.collections(), config.afterframe?.folder).filter((c) => c.kind === "manual").sort((a, b) => a.sort_order - b.sort_order);
+  const allCols = await af.collections();
+  const all = inFolder(allCols, config.afterframe?.folder).filter((c) => c.kind === "manual").sort((a, b) => a.sort_order - b.sort_order);
   const skipped = all.filter((c) => skip.has(c.name) || skipPattern?.test(c.name));
   const collections = all.filter((c) => !skipped.includes(c));
   log(`AfterFrame ${info.version}: ${collections.length} collections to publish${skipped.length ? `, ${skipped.length} skipped (${skipped.map((c) => c.name).join(", ")})` : ""}`);
@@ -79,7 +83,104 @@ export async function importAfterframe({ cacheDir, port, config, log = console.l
   const matched = await rematchOnsite({ cacheDir, slugs: galleries.map((g) => g.slug), log });
   if (matched != null) log(`on-site: ${matched} map photos are also gallery photos (published once)`);
   await writeFile(path.join(cacheDir, "afterframe.json"), JSON.stringify({ imported_at: new Date().toISOString(), galleries }, null, 1));
+  if (reviewConfigPath && existsSync(reviewConfigPath)) {
+    await importReview2026({ af, allCols, cacheDir, config, reviewConfigPath, files, log });
+    await files.save();
+  }
   return galleries;
+}
+
+const isCollageAsset = (m) => /collage|拼图/i.test(m.image_path || "") || /collage|拼图/i.test(m.stem || "") || (m.width === 4096 && m.height === 7282);
+
+// Curated 2026 Year in Review: reads the non-collage singles from the configured collection (e.g. "2026回顾"),
+// computes summary stats (monthly rhythm, cameras, total shots), and inspects only the curated frames.
+export async function importReview2026({ af, allCols, cacheDir, port, config, reviewConfigPath, files, log = console.log }) {
+  if (!existsSync(reviewConfigPath)) { log(`review-2026: no config at ${reviewConfigPath}, skipped`); return null; }
+  const reviewCfg = Review2026Config.parse(YAML.parse(await readFile(reviewConfigPath, "utf8")));
+  const ownAf = !af;
+  if (ownAf) { af = new AfterFrame({ port }); await af.connect(); }
+  const cols = allCols ?? await af.collections();
+  const col = cols.find((c) => c.name === reviewCfg.collection);
+  if (!col) throw new Error(`AfterFrame has no collection named "${reviewCfg.collection}" (review-2026.yaml)`);
+  const yearCol = reviewCfg.year_collection ? cols.find((c) => c.name === reviewCfg.year_collection) : null;
+
+  const members = (await af.members(col.collection_id)).filter((a) => a.asset_type === "image");
+  const singles = members.filter((a) => !isCollageAsset(a));
+  const collagesSkipped = members.length - singles.length;
+
+  // Monthly distribution & camera breakdown across all non-collage singles in the review collection.
+  const monthCounts = new Map();
+  const camCounts = new Map();
+  const equip = config.equipment ?? {};
+  const mapCamera = (raw) => {
+    if (!raw) return "Unknown";
+    if (equip[raw]) return equip[raw];
+    if (equip[`Hasselblad ${raw}`]) return equip[`Hasselblad ${raw}`];
+    if (equip[`DJI ${raw}`]) return equip[`DJI ${raw}`];
+    return raw;
+  };
+  for (const m of singles) {
+    const ym = (m.capture_time || "").slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ym)) monthCounts.set(ym, (monthCounts.get(ym) ?? 0) + 1);
+    const cam = mapCamera(m.camera);
+    camCounts.set(cam, (camCounts.get(cam) ?? 0) + 1);
+  }
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const ym = `${reviewCfg.year}-${String(i + 1).padStart(2, "0")}`;
+    return { month: ym, count: monthCounts.get(ym) ?? 0 };
+  });
+  const activeMonths = months.filter((m) => m.count > 0);
+  const peak = [...activeMonths].sort((a, b) => b.count - a.count)[0]?.month ?? null;
+  const cameras = [...camCounts.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+
+  // Inspect only the curated stems (hero + chapter photos).
+  const wantedStems = new Set([reviewCfg.hero, ...reviewCfg.chapters.flatMap((c) => c.photos.map((p) => p.stem))]);
+  const byStem = new Map();
+  for (const m of singles) if (!byStem.has(m.stem)) byStem.set(m.stem, m);
+
+  const ownFiles = !files;
+  if (ownFiles) {
+    await mkdir(cacheDir, { recursive: true });
+    files = new FileCache(path.join(cacheDir, "afterframe-files.json"));
+    await files.load();
+  }
+
+  const curatedList = [...wantedStems].map((stem) => ({ stem, asset: byStem.get(stem) }));
+  const missing = curatedList.filter((x) => !x.asset).map((x) => x.stem);
+  if (missing.length) log(`  review-2026: warning — stems not found in "${reviewCfg.collection}": ${missing.join(", ")}`);
+
+  const items = [];
+  let read = 0, cached = 0;
+  await runPool(curatedList.filter((x) => x.asset).map(({ stem, asset }) => async () => {
+    const file = asset.image_path;
+    if (!file || !DECODABLE.test(file)) return;
+    const rec = await files.get(file, () => { read++; return inspect(file); });
+    if (rec.fromCache) cached++;
+    items.push({
+      id: rec.id, path: file, file: path.basename(file), stem, asset_id: asset.asset_id,
+      w: rec.w, h: rec.h, dhash: rec.dhash, alt: "",
+      taken: rec.taken ?? asset.capture_time ?? null, geo: rec.geo, exif: rec.exif,
+    });
+  }), CONCURRENCY);
+
+  if (ownFiles) await files.save();
+
+  const stats = {
+    total_year_shots: yearCol?.item_count ?? null,
+    review_singles: singles.length,
+    curated_count: items.length,
+    active_months: activeMonths.length,
+    peak_month: peak,
+    months,
+    cameras,
+  };
+  await mkdir(path.join(cacheDir, "review-2026"), { recursive: true });
+  await writeFile(path.join(cacheDir, "review-2026", "index.json"), JSON.stringify({
+    slug: "review-2026", source: "afterframe", collection: col.name, collection_id: col.collection_id,
+    imported_at: new Date().toISOString(), stats, items,
+  }, null, 1));
+  log(`review-2026: ${items.length} curated photos imported from "${col.name}" (${singles.length} singles, ${collagesSkipped} collages excluded; ${read} read, ${cached} cached)`);
+  return { stats, items };
 }
 
 // The collections directly inside the folder named `folder` (all of them when no folder is set). Anything kept

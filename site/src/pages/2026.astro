@@ -1,0 +1,1605 @@
+---
+import "@fontsource/poppins/100.css";
+import "@fontsource/poppins/200.css";
+import "@fontsource/poppins/300.css";
+import "../styles/global.css";
+import { ClientRouter } from "astro:transitions";
+import L from "../components/L.astro";
+import Pic from "../components/Pic.astro";
+import Lightbox from "../components/Lightbox.astro";
+import { site, galleries, review2026, exifLine, src, build } from "../lib/data.js";
+
+if (!review2026) {
+  return Astro.redirect("/");
+}
+
+const r = review2026;
+const publishedSlugs = new Set(galleries.map((g) => g.slug));
+const canonical = new URL("/2026/", Astro.site).href;
+const ogImage = r.share ? new URL(`${site.image_base}/${r.hero.id}/og.jpg`, Astro.site).href : null;
+const fullTitle = `2026 · Year in Light · ${site.title}`;
+const fullTitleZh = `2026 · 光影选集 · ${site.title}`;
+
+const allItems = r.chapters.flatMap((c) =>
+  c.items.map((it) => ({
+    ...it,
+    chapterId: c.id,
+    chapterTitle: c.title,
+    chapterTitleZh: c.zh?.title || c.title,
+  }))
+);
+
+const byStem = new Map(allItems.map((it) => [it.stem, it]));
+const pick = (stem: string) => byStem.get(stem) ?? allItems[0];
+
+// Ordered sequence of all 25 works for sequential Lightbox indexing
+const orderedStems = [
+  "0Y1A9024-Enhanced-NR-Edit", // 0: Cover (T2)
+  "B0027032",                  // 1: Ch1 A
+  "B0028037",                  // 2: Ch1 A
+  "0Y1A7945",                  // 3: Ch1 Vertical (T4)
+  "0Y1A8757",                  // 4: Ch1 B
+  "DJI_20260315103124_0939_D", // 5: Ch1 B
+  "DJI_20260222231835_0680_D", // 6: Ch2 Paper (T1)
+  "B0031597",                  // 7: Ch2 Paper (T1)
+  "DJI_20260517115146_0089_D", // 8: Ch2 Paper (T1)
+  "B0032591",                  // 9: Ch3 A
+  "B0033097",                  // 10: Ch3 A
+  "B0033827",                  // 11: Ch3 B
+  "_MG_0525-Edit",             // 12: Ch3 B
+  "_81A1635",                  // 13: Ch3 Vertical (T4)
+  "B0035252-3",                // 14: Ch3 C
+  "_81A0654",                  // 15: Ch3 C
+  "B0036840",                  // 16: Ch3 Paper (T1)
+  "IMG_20260928_161059_475",   // 17: Ch3 Paper (T1)
+  "DJI_20260905123605_0354_D", // 18: Ch4
+  "B0037305-2",                // 19: Ch4
+  "IMG20261101164913",         // 20: Ch5 A
+  "IMG20261101165202",         // 21: Ch5 A
+  "IMG20261108152145",         // 22: Ch5 Paper (T1)
+  "000A3378",                  // 23: Ch5 Paper (T1)
+  "IMG20261128145053",         // 24: Ch5 Paper (T1)
+];
+
+const lbIndexOf = new Map(orderedStems.map((s, i) => [s, i]));
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+const lbProps = (it: any) => {
+  const hasSeries = it.series && publishedSlugs.has(it.series);
+  return {
+    lightbox: true,
+    index: lbIndexOf.get(it.stem) ?? 0,
+    title: it.place || it.chapterTitle,
+    titleZh: it.zh_place || it.place || it.chapterTitleZh,
+    href: hasSeries ? `/${it.series}/` : undefined,
+    place: it.place,
+    placeZh: it.zh_place || it.place,
+    alt: it.caption || it.place || it.chapterTitle,
+    altZh: it.zh_caption || it.zh_place || it.chapterTitleZh,
+  };
+};
+
+type FilmScene =
+  | {
+      kind: "cover";
+      chapterKey: string;
+      surface: "dark";
+      weight: number;
+      item: any;
+    }
+  | {
+      kind: "dark-spread";
+      chapterKey: string;
+      surface: "dark";
+      weight: number;
+      tag: string;
+      titleEn: string;
+      titleZh: string;
+      dateLabel: string;
+      a: any;
+      b: any;
+    }
+  | {
+      kind: "vertical";
+      chapterKey: string;
+      surface: "dark";
+      weight: number;
+      item: any;
+      titleEn: string;
+      titleZh: string;
+      subEn: string;
+      subZh: string;
+      locationEn: string;
+    }
+  | {
+      kind: "paper";
+      chapterKey: string;
+      surface: "paper";
+      weight: number;
+      titleEn: string;
+      titleZh: string;
+      items: any[];
+    }
+  | {
+      kind: "epilogue";
+      chapterKey: string;
+      surface: "dark";
+      weight: number;
+    };
+
+const scenes: FilmScene[] = [
+  {
+    kind: "cover",
+    chapterKey: "cover",
+    surface: "dark",
+    weight: 1.0,
+    item: pick("0Y1A9024-Enhanced-NR-Edit"),
+  },
+  {
+    kind: "dark-spread",
+    chapterKey: "winter-coast",
+    surface: "dark",
+    weight: 1.35,
+    tag: "01",
+    titleEn: "Winter Coast",
+    titleZh: "冬日海岸",
+    dateLabel: "JAN 2026",
+    a: pick("B0027032"),
+    b: pick("B0028037"),
+  },
+  {
+    kind: "vertical",
+    chapterKey: "winter-coast",
+    surface: "dark",
+    weight: 1.15,
+    item: pick("0Y1A7945"),
+    titleEn: "Sea Mist & Light",
+    titleZh: "海雾与光",
+    subEn: "Sea mist drifting over layered headlands at dusk.",
+    subZh: "暮色中的海雾漫过层叠岬角",
+    locationEn: "BIG SUR · JAN 2026",
+  },
+  {
+    kind: "dark-spread",
+    chapterKey: "winter-coast",
+    surface: "dark",
+    weight: 1.35,
+    tag: "01",
+    titleEn: "Winter Coast",
+    titleZh: "冬日海岸",
+    dateLabel: "FEB–MAR 2026",
+    a: pick("0Y1A8757"),
+    b: pick("DJI_20260315103124_0939_D"),
+  },
+  {
+    kind: "paper",
+    chapterKey: "light-and-altitude",
+    surface: "paper",
+    weight: 2.2,
+    titleEn: "Light & Altitude",
+    titleZh: "光与高度",
+    items: [
+      pick("DJI_20260222231835_0680_D"),
+      pick("B0031597"),
+      pick("DJI_20260517115146_0089_D"),
+    ],
+  },
+  {
+    kind: "dark-spread",
+    chapterKey: "new-york",
+    surface: "dark",
+    weight: 1.35,
+    tag: "03",
+    titleEn: "New York, Three Visits",
+    titleZh: "纽约三季",
+    dateLabel: "JUN 2026",
+    a: pick("B0032591"),
+    b: pick("B0033097"),
+  },
+  {
+    kind: "dark-spread",
+    chapterKey: "new-york",
+    surface: "dark",
+    weight: 1.35,
+    tag: "03",
+    titleEn: "New York, Three Visits",
+    titleZh: "纽约三季",
+    dateLabel: "JUN 2026",
+    a: pick("B0033827"),
+    b: pick("_MG_0525-Edit"),
+  },
+  {
+    kind: "vertical",
+    chapterKey: "new-york",
+    surface: "dark",
+    weight: 1.15,
+    item: pick("_81A1635"),
+    titleEn: "Red in the Rain",
+    titleZh: "雨夜红光",
+    subEn: "A slice of red neon broken across rain-slicked pavement.",
+    subZh: "雨后湿润街面上被切开的红光",
+    locationEn: "TIMES SQUARE · SEP 2026",
+  },
+  {
+    kind: "dark-spread",
+    chapterKey: "new-york",
+    surface: "dark",
+    weight: 1.35,
+    tag: "03",
+    titleEn: "New York, Three Visits",
+    titleZh: "纽约三季",
+    dateLabel: "AUG–SEP 2026",
+    a: pick("B0035252-3"),
+    b: pick("_81A0654"),
+  },
+  {
+    kind: "paper",
+    chapterKey: "new-york",
+    surface: "paper",
+    weight: 1.7,
+    titleEn: "New York, Three Visits",
+    titleZh: "纽约三季",
+    items: [pick("B0036840"), pick("IMG_20260928_161059_475")],
+  },
+  {
+    kind: "dark-spread",
+    chapterKey: "islands-and-mist",
+    surface: "dark",
+    weight: 1.35,
+    tag: "04",
+    titleEn: "Islands & Mist",
+    titleZh: "岛屿与山雾",
+    dateLabel: "SEP–OCT 2026",
+    a: pick("DJI_20260905123605_0354_D"),
+    b: pick("B0037305-2"),
+  },
+  {
+    kind: "dark-spread",
+    chapterKey: "golden-return",
+    surface: "dark",
+    weight: 1.35,
+    tag: "05",
+    titleEn: "Golden Return",
+    titleZh: "归途与余晖",
+    dateLabel: "NOV 2026",
+    a: pick("IMG20261101164913"),
+    b: pick("IMG20261101165202"),
+  },
+  {
+    kind: "paper",
+    chapterKey: "golden-return",
+    surface: "paper",
+    weight: 2.2,
+    titleEn: "Golden Return",
+    titleZh: "归途与余晖",
+    items: [
+      pick("IMG20261108152145"),
+      pick("000A3378"),
+      pick("IMG20261128145053"),
+    ],
+  },
+  {
+    kind: "epilogue",
+    chapterKey: "epilogue",
+    surface: "dark",
+    weight: 1.15,
+  },
+];
+
+const totalScreens = scenes.reduce((acc, s) => acc + s.weight, 0);
+
+const indexChapters = [
+  { key: "winter-coast", num: "01", en: "Winter Coast", zh: "冬日海岸" },
+  { key: "light-and-altitude", num: "02", en: "Light & Altitude", zh: "光与高度" },
+  { key: "new-york", num: "03", en: "New York", zh: "纽约三季" },
+  { key: "islands-and-mist", num: "04", en: "Islands & Mist", zh: "岛屿与山雾" },
+  { key: "golden-return", num: "05", en: "Golden Return", zh: "归途与余晖" },
+];
+---
+<!doctype html>
+<html lang="en" data-tone="dark" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-zh={fullTitleZh}>{fullTitle}</title>
+    <meta name="description" content={r.subtitle} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.title} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={r.subtitle} />
+    <meta property="og:url" content={canonical} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    {r.share && <meta property="og:image:width" content={String(r.share.w)} />}
+    {r.share && <meta property="og:image:height" content={String(r.share.h)} />}
+    <meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
+    <meta name="color-scheme" content="dark" />
+    <meta name="build" content={build} />
+    <meta name="theme-color" content="#08090c" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <ClientRouter />
+    <script is:inline>
+      (function () {
+        var root = document.documentElement, lang = null;
+        try { lang = localStorage.getItem("lang"); } catch (e) {}
+        if (lang !== "en" && lang !== "zh") lang = /^zh\b/i.test(navigator.language || "") ? "zh" : "en";
+        root.dataset.theme = "dark";
+        root.dataset.lang = lang;
+        root.lang = lang === "zh" ? "zh-Hans" : "en";
+      })();
+    </script>
+  </head>
+  <body class="rev-body">
+    <div
+      class="rev"
+      data-review-2026
+      data-nav-surface="dark"
+      style={`--film-screens:${totalScreens.toFixed(2)}`}
+    >
+      <div class="rev-grain" aria-hidden="true"></div>
+
+      <!-- Minimal corner text controls (no bar, no gradient, no pills) -->
+      <a class="rev-corner rev-corner--left" href="/">
+        <span aria-hidden="true">←</span>
+        <span>{site.title}</span>
+      </a>
+      <button type="button" class="rev-corner rev-corner--right" data-rev-lang aria-label="Switch language" data-zh-aria-label="切换语言">
+        <L en="中文" zh="English" />
+      </button>
+
+      <!-- Quiet desktop numeral chapter index (plain text only, no dots or pills) -->
+      <nav class="rev-index" aria-label="Chapters" data-zh-aria-label="章节索引">
+        {indexChapters.map((c) => (
+          <button type="button" class="rev-index-link" data-rev-idx={c.key} title={c.en} data-zh-title={c.zh}>
+            {c.num}
+          </button>
+        ))}
+      </nav>
+
+      <!-- Single pinned film viewport inside a tall scroll track -->
+      <div class="film-track" data-film-track>
+        <div class="film-pin" data-film-pin>
+          {scenes.map((sc, sIdx) => {
+            if (sc.kind === "cover") {
+              return (
+                <section
+                  class="film-scene rev-cover is-active"
+                  data-film-scene={sIdx}
+                  data-kind="cover"
+                  data-weight={sc.weight}
+                  data-surface={sc.surface}
+                  data-chapter={sc.chapterKey}
+                >
+                  <div class="rev-cover-media" data-anim="cover-media">
+                    <Pic
+                      item={sc.item}
+                      {...lbProps(sc.item)}
+                      sizes="100vw"
+                      loading="eager"
+                      fetchpriority="high"
+                    />
+                    <div class="rev-cover-scrim" aria-hidden="true"></div>
+                  </div>
+
+                  <div class="rev-cover-top is-on" data-cap="cover-top">
+                    <div class="rev-cover-year" aria-label="2026">2026</div>
+                    <h1 class="rev-cover-kicker">
+                      <L en="YEAR IN LIGHT" zh="光影选集" />
+                    </h1>
+                  </div>
+
+                  <div class="rev-cover-bottom is-on" data-cap="cover-bottom">
+                    <p class="rev-cover-colophon">
+                      25 SELECTED WORKS &nbsp;·&nbsp; JAN–NOV 2026 &nbsp;·&nbsp; YI.WANG
+                    </p>
+                  </div>
+                </section>
+              );
+            }
+
+            if (sc.kind === "dark-spread") {
+              const expA = exifLine(sc.a.exif);
+              const expB = exifLine(sc.b.exif);
+              const hasSeriesA = sc.a.series && publishedSlugs.has(sc.a.series);
+              const hasSeriesB = sc.b.series && publishedSlugs.has(sc.b.series);
+              return (
+                <section
+                  class="film-scene rev-dark"
+                  data-film-scene={sIdx}
+                  data-kind="dark-spread"
+                  data-weight={sc.weight}
+                  data-surface={sc.surface}
+                  data-chapter={sc.chapterKey}
+                >
+                  <div class="rev-dark-inner">
+                    <header class="rev-dark-head" data-cap="head">
+                      <h2 class="rev-dark-title">
+                        <L en={sc.titleEn} zh={sc.titleZh} />
+                      </h2>
+                      <span class="rev-dark-tag">{sc.tag}</span>
+                    </header>
+
+                    <div class="rev-dark-grid">
+                      <!-- Left page: large photo on top, note underneath -->
+                      <div class="rev-pair rev-pair--a">
+                        <figure class="rev-pair-fig">
+                          <div class="rev-photo-box" data-anim="photo-a" style={`--ar:${(sc.a.w / sc.a.h).toFixed(4)}`}>
+                            <Pic
+                              item={sc.a}
+                              {...lbProps(sc.a)}
+                              sizes="(max-width: 860px) 92vw, 48vw"
+                              loading="eager"
+                            />
+                          </div>
+                        </figure>
+                        <div class="rev-pair-note" data-cap="note-a">
+                          <p class="rev-note-place">
+                            <L en={sc.a.place || ""} zh={sc.a.zh_place || sc.a.place || ""} />
+                          </p>
+                          {(sc.a.caption || sc.a.zh_caption) && (
+                            <p class="rev-note-cap">
+                              <L en={sc.a.caption} zh={sc.a.zh_caption || sc.a.caption} />
+                            </p>
+                          )}
+                          {expA.length > 0 && (
+                            <p class="rev-note-exif">
+                              {expA.map((p) => <span>{p}</span>)}
+                            </p>
+                          )}
+                          {hasSeriesA && (
+                            <a class="rev-series-link" href={`/${sc.a.series}/`}>
+                              <L en="View series →" zh="查看完整系列 →" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      <!-- Right page: note on top, stepped large photo underneath -->
+                      <div class="rev-pair rev-pair--b">
+                        <div class="rev-pair-note rev-pair-note--b" data-cap="note-b">
+                          <div class="rev-note-head-row">
+                            <p class="rev-note-place">
+                              <L en={sc.b.place || ""} zh={sc.b.zh_place || sc.b.place || ""} />
+                            </p>
+                            <p class="rev-note-date">{sc.dateLabel}</p>
+                          </div>
+                          {(sc.b.caption || sc.b.zh_caption) && (
+                            <p class="rev-note-cap">
+                              <L en={sc.b.caption} zh={sc.b.zh_caption || sc.b.caption} />
+                            </p>
+                          )}
+                          {expB.length > 0 && (
+                            <p class="rev-note-exif">
+                              {expB.map((p) => <span>{p}</span>)}
+                            </p>
+                          )}
+                          {hasSeriesB && (
+                            <a class="rev-series-link" href={`/${sc.b.series}/`}>
+                              <L en="View series →" zh="查看完整系列 →" />
+                            </a>
+                          )}
+                        </div>
+                        <figure class="rev-pair-fig">
+                          <div class="rev-photo-box" data-anim="photo-b" style={`--ar:${(sc.b.w / sc.b.h).toFixed(4)}`}>
+                            <Pic
+                              item={sc.b}
+                              {...lbProps(sc.b)}
+                              sizes="(max-width: 860px) 92vw, 48vw"
+                              loading="eager"
+                            />
+                          </div>
+                        </figure>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              );
+            }
+
+            if (sc.kind === "vertical") {
+              const isPortrait = sc.item.shape === "portrait";
+              const hasSeries = sc.item.series && publishedSlugs.has(sc.item.series);
+              return (
+                <section
+                  class={`film-scene rev-vert ${isPortrait ? "rev-vert--portrait" : ""}`}
+                  data-film-scene={sIdx}
+                  data-kind="vertical"
+                  data-weight={sc.weight}
+                  data-surface={sc.surface}
+                  data-chapter={sc.chapterKey}
+                >
+                  <div class="rev-vert-media" data-anim="vert-media">
+                    <Pic
+                      item={sc.item}
+                      {...lbProps(sc.item)}
+                      sizes="100vw"
+                      loading="eager"
+                    />
+                    <div class="rev-vert-scrim" aria-hidden="true"></div>
+                  </div>
+
+                  <!-- Fixed-width centered container so vertical-rl never drifts in Chromium -->
+                  <div class="rev-vert-head" data-cap="vert-head">
+                    <div class="rev-vert-zh" data-l="zh" lang="zh-Hans">
+                      <div class="rev-vert-col rev-vert-col--title">
+                        <h2 class="rev-vert-title">{sc.titleZh}</h2>
+                      </div>
+                      <div class="rev-vert-col rev-vert-col--sub">
+                        <p class="rev-vert-sub">{sc.subZh}</p>
+                      </div>
+                    </div>
+                    <div class="rev-vert-en" data-l="en" lang="en">
+                      <h2 class="rev-vert-en-title">{sc.titleEn}</h2>
+                      <p class="rev-vert-en-sub">{sc.subEn}</p>
+                    </div>
+                  </div>
+
+                  <div class="rev-vert-foot" data-cap="vert-foot">
+                    <div class="rev-vert-year" aria-hidden="true">2026</div>
+                    <p class="rev-vert-loc">{sc.locationEn}</p>
+                    {hasSeries && (
+                      <a class="rev-series-link rev-series-link--vert" href={`/${sc.item.series}/`}>
+                        <L en="View series →" zh="查看完整系列 →" />
+                      </a>
+                    )}
+                  </div>
+                </section>
+              );
+            }
+
+            if (sc.kind === "paper") {
+              const total = sc.items.length;
+              return (
+                <section
+                  class="film-scene rev-paper"
+                  data-film-scene={sIdx}
+                  data-kind="paper"
+                  data-weight={sc.weight}
+                  data-count={total}
+                  data-surface={sc.surface}
+                  data-chapter={sc.chapterKey}
+                >
+                  <div class="rev-paper-inner">
+                    <header class="rev-paper-head" data-cap="paper-head">
+                      <div class="rev-paper-year" aria-hidden="true">2026</div>
+                      <h2 class="rev-paper-title">
+                        <L en={sc.titleEn} zh={sc.titleZh} />
+                      </h2>
+                    </header>
+
+                    <!-- Stacked mat frame: photos scrub-wipe smoothly in place -->
+                    <div class="rev-paper-stage" data-anim="paper-stage">
+                      {sc.items.map((it, idx) => (
+                        <div
+                          class={`rev-paper-slide ${idx === 0 ? "is-current" : ""}`}
+                          data-paper-slide={idx}
+                          style={`--ar:${(it.w / it.h).toFixed(4)}`}
+                        >
+                          <Pic
+                            item={it}
+                            {...lbProps(it)}
+                            sizes="(max-width: 860px) 92vw, min(980px, 82vw)"
+                            loading="eager"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <!-- Decoupled caption slots synced to active slide -->
+                    <div class="rev-paper-caps">
+                      {sc.items.map((it, idx) => {
+                        const hasSeries = it.series && publishedSlugs.has(it.series);
+                        return (
+                          <div class={`rev-paper-cap ${idx === 0 ? "is-on" : ""}`} data-paper-cap={idx}>
+                            <p class="rev-paper-place">
+                              <L en={it.place || ""} zh={it.zh_place || it.place || ""} />
+                            </p>
+                            {(it.caption || it.zh_caption) && (
+                              <p class="rev-paper-text">
+                                <L en={it.caption} zh={it.zh_caption || it.caption} />
+                              </p>
+                            )}
+                            <p class="rev-paper-meta">
+                              <span>{`${pad2(idx + 1)} / ${pad2(total)}`}</span>
+                              {exifLine(it.exif).map((part) => <span>{part}</span>)}
+                            </p>
+                            {hasSeries && (
+                              <a class="rev-series-link rev-series-link--paper" href={`/${it.series}/`}>
+                                <L en="View series →" zh="查看完整系列 →" />
+                              </a>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              );
+            }
+
+            // Epilogue
+            return (
+              <section
+                class="film-scene rev-epilogue"
+                data-film-scene={sIdx}
+                data-kind="epilogue"
+                data-weight={sc.weight}
+                data-surface={sc.surface}
+                data-chapter={sc.chapterKey}
+              >
+                <div class="rev-mosaic" data-anim="mosaic" aria-hidden="true">
+                  {orderedStems.map((stem) => {
+                    const it = pick(stem);
+                    return (
+                      <div class="rev-mosaic-cell">
+                        <img src={src(it, it.sizes[0])} width={it.w} height={it.h} alt="" loading="lazy" decoding="async" />
+                      </div>
+                    );
+                  })}
+                </div>
+                <div class="rev-epilogue-scrim" aria-hidden="true"></div>
+
+                <div class="rev-epilogue-body" data-cap="epilogue-body">
+                  <div class="rev-epilogue-year">2026</div>
+                  <p class="rev-epilogue-quote">
+                    <L en="Year in Light" zh="光影选集" />
+                  </p>
+                  <p class="rev-epilogue-meta">
+                    25 SELECTED WORKS &nbsp;·&nbsp; {r.stats.active_months} MONTHS &nbsp;·&nbsp; JAN–NOV 2026 &nbsp;·&nbsp; YIWANG.PHOTOGRAPHY
+                  </p>
+                  <nav class="rev-epilogue-nav" aria-label="Continue exploring" data-zh-aria-label="继续浏览">
+                    <button type="button" class="rev-epilogue-link" data-rev-top>
+                      <L en="Back to top ↑" zh="回到顶部 ↑" />
+                    </button>
+                    <a class="rev-epilogue-link" href="/">
+                      <L en="All series" zh="全部系列" />
+                    </a>
+                    <a class="rev-epilogue-link" href="/map/">
+                      <L en="Map" zh="摄影地图" />
+                    </a>
+                  </nav>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+
+    <Lightbox />
+    <script>
+      import "../scripts/review-2026.js";
+      import "../scripts/lightbox.js";
+    </script>
+  </body>
+</html>
+
+<style>
+  /* Suppress global ambient radial glow on this monograph page */
+  :global(body.rev-body::before) {
+    display: none;
+  }
+  /* Hide slideshow play button inside Lightbox on /2026/ */
+  :global(body.rev-body .lb-play) {
+    display: none;
+  }
+
+  .rev-body {
+    background: #08090c;
+    color: #efede8;
+    overflow-x: clip;
+  }
+
+  .rev {
+    --rev-num: "Helvetica Neue", "Poppins", -apple-system, BlinkMacSystemFont, sans-serif;
+    --rev-zh-sans: "PingFang SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+    --rev-zh-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "Iowan Old Style", Georgia, serif;
+    --rev-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+    --rev-dark-bg: #101011;
+    --rev-dark-fg: #efede8;
+    --rev-dark-line: rgba(239, 237, 232, 0.22);
+
+    --rev-paper-bg: #f5f3ee;
+    --rev-paper-fg: #1d1d1b;
+    --rev-paper-muted: #5a5852;
+    --rev-paper-subtle: #84817a;
+
+    position: relative;
+    background: #08090c;
+    color: var(--rev-dark-fg);
+    font-family: var(--rev-zh-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Subtle print grain */
+  .rev-grain {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    pointer-events: none;
+    opacity: 0.032;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode: soft-light;
+  }
+
+  /* Minimal fixed corner controls — unboxed plain text, surface-aware */
+  .rev-corner {
+    position: fixed;
+    top: calc(clamp(16px, 2.4vh, 26px) + env(safe-area-inset-top, 0px));
+    z-index: 35;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--rev-num);
+    font-weight: 300;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    color: rgba(245, 243, 238, 0.74);
+    transition: color 0.35s var(--rev-ease);
+  }
+  .rev-corner:hover {
+    color: #fff;
+  }
+  .rev-corner--left {
+    left: clamp(18px, 3vw, 36px);
+  }
+  .rev-corner--right {
+    right: clamp(18px, 3vw, 36px);
+    font-family: var(--rev-zh-sans);
+    font-weight: 300;
+    letter-spacing: 0.08em;
+  }
+  .rev[data-nav-surface="paper"] .rev-corner {
+    color: rgba(29, 29, 27, 0.66);
+  }
+  .rev[data-nav-surface="paper"] .rev-corner:hover {
+    color: #1d1d1b;
+  }
+
+  /* Quiet desktop right-edge numeral index (text only, zero dots/pills) */
+  .rev-index {
+    position: fixed;
+    right: clamp(18px, 2.4vw, 32px);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 35;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .rev-index-link {
+    font-family: var(--rev-num);
+    font-weight: 200;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 243, 238, 0.3);
+    transition: color 0.35s var(--rev-ease);
+    padding: 2px 4px;
+  }
+  .rev-index-link:hover,
+  .rev-index-link[aria-current="true"] {
+    color: rgba(255, 255, 255, 0.94);
+  }
+  .rev[data-nav-surface="paper"] .rev-index-link {
+    color: rgba(29, 29, 27, 0.26);
+  }
+  .rev[data-nav-surface="paper"] .rev-index-link:hover,
+  .rev[data-nav-surface="paper"] .rev-index-link[aria-current="true"] {
+    color: #1d1d1b;
+  }
+  @media (max-width: 1120px) {
+    .rev-index {
+      display: none;
+    }
+  }
+
+  /* Global img rules for Pic child components */
+  .rev :global(img[data-lb-id]) {
+    cursor: zoom-in;
+  }
+  .rev :global(img) {
+    border-radius: 0;
+  }
+
+  /* ==========================================================================
+     Single Pinned Film Stage & Track
+     ========================================================================== */
+  .film-track {
+    position: relative;
+    height: calc(100svh * var(--film-screens, 19) + 100lvh - 100svh);
+  }
+  .film-pin {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: 100svh;
+    overflow: hidden;
+    background: #08090c;
+  }
+  .film-scene {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .film-scene.is-active {
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .film-scene.is-visible {
+    visibility: visible;
+  }
+  .film-pin.is-moving .film-scene.is-visible {
+    will-change: opacity;
+  }
+  .film-pin.is-moving [data-anim] {
+    will-change: transform, clip-path;
+  }
+
+  /* Decoupled, self-completing editorial typography (always crisp, never stuck mid-fade) */
+  [data-cap] {
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+      opacity 0.52s var(--rev-ease),
+      transform 0.52s var(--rev-ease);
+  }
+  [data-cap].is-on {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ==========================================================================
+     T2 · GINZA Ultra-Thin Full-Bleed Cover
+     ========================================================================== */
+  .rev-cover {
+    background: #08090c;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding:
+      calc(clamp(76px, 12vh, 140px) + env(safe-area-inset-top, 0px))
+      clamp(24px, 6vw, 72px)
+      calc(clamp(44px, 7vh, 88px) + env(safe-area-inset-bottom, 0px));
+  }
+  .rev-cover-media {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    transform-origin: center;
+  }
+  .rev-cover-media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 46%;
+    filter: brightness(0.84);
+  }
+  .rev-cover-scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      rgba(8, 9, 12, 0.44) 0%,
+      rgba(8, 9, 12, 0.04) 34%,
+      rgba(8, 9, 12, 0.04) 64%,
+      rgba(8, 9, 12, 0.72) 100%
+    );
+  }
+  .rev-cover-top,
+  .rev-cover-bottom {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    pointer-events: none;
+  }
+  .rev-cover-year {
+    font-family: var(--rev-num);
+    font-weight: 100;
+    font-size: clamp(92px, 17vw, 232px);
+    line-height: 0.86;
+    letter-spacing: 0.04em;
+    padding-left: 0.04em;
+    color: rgba(255, 255, 255, 0.96);
+    user-select: none;
+  }
+  .rev-cover-kicker {
+    margin-top: clamp(14px, 2.4vh, 26px);
+    font-family: var(--rev-zh-sans);
+    font-weight: 100;
+    font-size: clamp(19px, 2.6vw, 34px);
+    letter-spacing: 0.48em;
+    padding-left: 0.48em;
+    color: rgba(255, 255, 255, 0.92);
+  }
+  :global(html:not([data-lang="zh"])) .rev-cover-kicker {
+    font-family: var(--rev-num);
+    font-weight: 200;
+    font-size: clamp(13px, 1.4vw, 18px);
+    letter-spacing: 0.36em;
+    padding-left: 0.36em;
+  }
+  .rev-cover-colophon {
+    font-family: var(--rev-num);
+    font-weight: 200;
+    font-size: clamp(10px, 1vw, 12px);
+    letter-spacing: 0.3em;
+    padding-left: 0.3em;
+    color: rgba(255, 255, 255, 0.68);
+  }
+
+  /* ==========================================================================
+     T3 · Casa BRUTUS Dark Ultra-Thin Double-Page Spread (#101011)
+     Side-by-side asymmetric editorial spread on desktop, stacked on mobile
+     ========================================================================== */
+  .rev-dark {
+    background: var(--rev-dark-bg);
+    color: var(--rev-dark-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding:
+      calc(clamp(48px, 6.2svh, 72px) + env(safe-area-inset-top, 0px))
+      clamp(24px, 4.8vw, 68px)
+      calc(clamp(24px, 4svh, 44px) + env(safe-area-inset-bottom, 0px));
+  }
+  .rev-dark-inner {
+    width: 100%;
+    max-width: 1320px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .rev-dark-head {
+    flex: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 20px;
+    padding-bottom: clamp(10px, 1.3svh, 16px);
+    border-bottom: 0.5px solid var(--rev-dark-line);
+    margin-bottom: clamp(20px, 3svh, 36px);
+  }
+  .rev-dark-title {
+    font-family: var(--rev-zh-sans);
+    font-weight: 100;
+    font-size: clamp(22px, 2.6vw, 34px);
+    letter-spacing: 0.22em;
+    line-height: 1.2;
+    color: #f4f2ec;
+  }
+  :global(html:not([data-lang="zh"])) .rev-dark-title {
+    font-family: var(--rev-num);
+    font-weight: 200;
+    letter-spacing: 0.08em;
+  }
+  .rev-dark-tag {
+    font-family: var(--rev-num);
+    font-weight: 100;
+    font-size: clamp(18px, 2vw, 26px);
+    letter-spacing: 0.14em;
+    font-variant-numeric: tabular-nums;
+    color: rgba(239, 237, 232, 0.58);
+    flex: none;
+  }
+
+  .rev-dark-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+    gap: clamp(28px, 4vw, 60px);
+    align-items: start;
+  }
+  .rev-pair {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(14px, 2svh, 22px);
+  }
+  .rev-pair--b {
+    padding-top: clamp(12px, 3.2svh, 40px);
+  }
+  .rev-pair-fig {
+    width: 100%;
+    display: flex;
+  }
+  .rev-photo-box {
+    width: 100%;
+    max-width: calc(56svh * var(--ar, 1.4));
+    max-height: 56svh;
+    aspect-ratio: var(--ar, 1.4);
+    background: #171719;
+    overflow: hidden;
+  }
+  .rev-pair--b .rev-photo-box {
+    max-width: calc(53svh * var(--ar, 1.4));
+    max-height: 53svh;
+  }
+  .rev-photo-box :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform-origin: center;
+  }
+
+  .rev-pair-note {
+    display: grid;
+    gap: 5px;
+  }
+  .rev-note-head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .rev-note-place {
+    font-family: var(--rev-zh-serif);
+    font-weight: 300;
+    font-size: clamp(16px, 1.45vw, 21px);
+    line-height: 1.35;
+    letter-spacing: 0.08em;
+    color: #fff;
+  }
+  :global(html:not([data-lang="zh"])) .rev-note-place {
+    letter-spacing: 0.02em;
+  }
+  .rev-note-cap {
+    font-family: var(--rev-zh-sans);
+    font-weight: 300;
+    font-size: clamp(13px, 1.05vw, 15px);
+    line-height: 1.7;
+    letter-spacing: 0.05em;
+    color: rgba(239, 237, 232, 0.8);
+    max-width: 44ch;
+  }
+  :global(html:not([data-lang="zh"])) .rev-note-cap {
+    letter-spacing: 0.01em;
+    line-height: 1.6;
+  }
+  .rev-note-exif {
+    margin-top: 2px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    font-family: var(--rev-num);
+    font-weight: 300;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+    color: rgba(239, 237, 232, 0.44);
+  }
+  .rev-note-exif span {
+    white-space: nowrap;
+  }
+  .rev-note-date {
+    font-family: var(--rev-num);
+    font-weight: 200;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    color: rgba(239, 237, 232, 0.5);
+  }
+
+  .rev-series-link {
+    margin-top: 2px;
+    width: max-content;
+    font-family: var(--rev-zh-sans);
+    font-weight: 300;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: rgba(239, 237, 232, 0.62);
+    border-bottom: 0.5px solid rgba(239, 237, 232, 0.24);
+    padding-bottom: 2px;
+    transition: color 0.2s var(--rev-ease), border-color 0.2s var(--rev-ease);
+  }
+  .rev-series-link:hover {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.72);
+  }
+  .rev-series-link--paper {
+    margin-inline: auto;
+    color: #5a5852;
+    border-color: rgba(29, 29, 27, 0.22);
+  }
+  .rev-series-link--paper:hover {
+    color: #1d1d1b;
+    border-color: #1d1d1b;
+  }
+  .rev-series-link--vert {
+    margin-top: 12px;
+    display: inline-block;
+    pointer-events: auto;
+  }
+
+  @media (max-width: 860px) {
+    .rev-dark-head {
+      margin-bottom: 14px;
+    }
+    .rev-dark-grid {
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    .rev-pair {
+      gap: 8px;
+    }
+    .rev-pair--b {
+      padding-top: 0;
+    }
+    .rev-pair--b .rev-pair-fig {
+      order: -1;
+    }
+    .rev-photo-box,
+    .rev-pair--b .rev-photo-box {
+      width: 100%;
+      max-width: calc(25svh * var(--ar, 1.4));
+      max-height: 25svh;
+    }
+    .rev-note-cap {
+      max-width: 36ch;
+      line-height: 1.5;
+    }
+    .rev-note-exif {
+      display: none;
+    }
+  }
+
+  /* ==========================================================================
+     T4 · Full-Bleed Vertical Photobook Spread (Fixed-Width Centered Columns)
+     ========================================================================== */
+  .rev-vert {
+    background: #0a0a0b;
+    color: #f5f3ee;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding:
+      calc(clamp(68px, 11vh, 124px) + env(safe-area-inset-top, 0px))
+      clamp(24px, 6vw, 72px)
+      calc(clamp(48px, 8vh, 96px) + env(safe-area-inset-bottom, 0px));
+  }
+  .rev-vert-media {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .rev-vert-media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    filter: brightness(0.76);
+    transform-origin: center;
+  }
+  .rev-vert--portrait .rev-vert-media :global(img) {
+    object-position: center 48%;
+  }
+  .rev-vert-scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 42% 52% at 50% 38%, rgba(8, 8, 10, 0.44) 0%, transparent 100%),
+      linear-gradient(
+        180deg,
+        rgba(8, 8, 10, 0.5) 0%,
+        rgba(8, 8, 10, 0.16) 38%,
+        rgba(8, 8, 10, 0.16) 62%,
+        rgba(8, 8, 10, 0.74) 100%
+      );
+  }
+  .rev-vert-head {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 780px;
+    pointer-events: none;
+  }
+  .rev-vert-zh {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: center;
+    align-items: flex-start;
+    gap: clamp(18px, 3vw, 32px);
+  }
+  .rev-vert-col {
+    display: flex;
+    justify-content: center;
+    flex: none;
+  }
+  .rev-vert-col--title {
+    width: clamp(56px, 7vw, 88px);
+  }
+  .rev-vert-col--sub {
+    width: clamp(26px, 3.2vw, 38px);
+    padding-top: 6px;
+  }
+  .rev-vert-title {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-family: var(--rev-zh-serif);
+    font-weight: 300;
+    font-size: clamp(38px, 5.2vw, 66px);
+    line-height: 1;
+    letter-spacing: 0.36em;
+    color: rgba(255, 255, 255, 0.96);
+  }
+  .rev-vert-sub {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-family: var(--rev-zh-sans);
+    font-weight: 100;
+    font-size: clamp(14px, 1.5vw, 20px);
+    line-height: 1;
+    letter-spacing: 0.32em;
+    color: rgba(255, 255, 255, 0.94);
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55);
+  }
+  .rev-vert-en {
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+  }
+  .rev-vert-en-title {
+    font-family: var(--rev-zh-serif);
+    font-weight: 300;
+    font-size: clamp(32px, 4.6vw, 56px);
+    letter-spacing: 0.06em;
+    line-height: 1.15;
+    color: rgba(255, 255, 255, 0.96);
+  }
+  .rev-vert-en-sub {
+    max-width: 44ch;
+    font-family: var(--rev-num);
+    font-weight: 200;
+    font-size: clamp(14px, 1.3vw, 17px);
+    letter-spacing: 0.04em;
+    line-height: 1.65;
+    color: rgba(255, 255, 255, 0.84);
+  }
+  .rev-vert-foot {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    pointer-events: none;
+  }
+  .rev-vert-year {
+    font-family: var(--rev-num);
+    font-weight: 100;
+    font-size: clamp(64px, 10vw, 124px);
+    line-height: 0.9;
+    letter-spacing: 0.1em;
+    padding-left: 0.1em;
+    color: rgba(255, 255, 255, 0.92);
+  }
+  .rev-vert-loc {
+    margin-top: 12px;
+    font-family: var(--rev-num);
+    font-weight: 200;
+    font-size: clamp(11px, 1.1vw, 13px);
+    letter-spacing: 0.3em;
+    padding-left: 0.3em;
+    color: rgba(255, 255, 255, 0.84);
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+  }
+
+  /* ==========================================================================
+     T1 · &Premium Warm Paper Monograph Flipbook (#F5F3EE)
+     ========================================================================== */
+  .rev-paper {
+    background: var(--rev-paper-bg);
+    color: var(--rev-paper-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding:
+      calc(clamp(54px, 7vh, 84px) + env(safe-area-inset-top, 0px))
+      clamp(24px, 6vw, 72px)
+      calc(clamp(32px, 5vh, 60px) + env(safe-area-inset-bottom, 0px));
+  }
+  .rev-paper-inner {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(14px, 2.4svh, 26px);
+  }
+  .rev-paper-head {
+    text-align: center;
+  }
+  .rev-paper-year {
+    font-family: var(--rev-num);
+    font-weight: 100;
+    font-size: clamp(48px, 6.8vw, 92px);
+    line-height: 0.88;
+    letter-spacing: 0.12em;
+    padding-left: 0.12em;
+    color: var(--rev-paper-fg);
+  }
+  .rev-paper-title {
+    margin-top: clamp(6px, 1.1svh, 12px);
+    font-family: var(--rev-zh-serif);
+    font-weight: 300;
+    font-size: clamp(18px, 2.1vw, 26px);
+    letter-spacing: 0.42em;
+    padding-left: 0.42em;
+    color: #2b2b28;
+  }
+  :global(html:not([data-lang="zh"])) .rev-paper-title {
+    letter-spacing: 0.14em;
+    padding-left: 0.14em;
+  }
+
+  .rev-paper-stage {
+    position: relative;
+    width: min(100%, 960px, calc(58svh * 1.45));
+    aspect-ratio: 1.45 / 1;
+    background: #e9e6de;
+    overflow: hidden;
+  }
+  .rev-paper-slide {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .rev-paper-slide.is-current {
+    pointer-events: auto;
+  }
+  .rev-paper-slide :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform-origin: center;
+  }
+
+  .rev-paper-caps {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    min-height: clamp(92px, 13vh, 124px);
+    display: grid;
+    place-items: start center;
+  }
+  .rev-paper-cap {
+    grid-area: 1 / 1;
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition:
+      opacity 0.48s var(--rev-ease),
+      transform 0.48s var(--rev-ease);
+  }
+  .rev-paper-cap.is-on {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .rev-paper-place {
+    font-family: var(--rev-zh-serif);
+    font-weight: 300;
+    font-size: clamp(17px, 1.7vw, 22px);
+    letter-spacing: 0.18em;
+    padding-left: 0.18em;
+    color: var(--rev-paper-fg);
+  }
+  :global(html:not([data-lang="zh"])) .rev-paper-place {
+    letter-spacing: 0.04em;
+    padding-left: 0.04em;
+  }
+  .rev-paper-text {
+    font-family: var(--rev-zh-sans);
+    font-weight: 300;
+    font-size: clamp(13px, 1.15vw, 15px);
+    line-height: 1.75;
+    letter-spacing: 0.08em;
+    color: var(--rev-paper-muted);
+  }
+  :global(html:not([data-lang="zh"])) .rev-paper-text {
+    letter-spacing: 0.01em;
+  }
+  .rev-paper-meta {
+    margin-top: 2px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 10px;
+    font-family: var(--rev-num);
+    font-weight: 300;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    font-variant-numeric: tabular-nums;
+    color: var(--rev-paper-subtle);
+  }
+  .rev-paper-meta span {
+    white-space: nowrap;
+  }
+
+  /* ==========================================================================
+     EPILOGUE · Quiet 5×5 Mosaic Wall Pull-Back & Colophon
+     ========================================================================== */
+  .rev-epilogue {
+    background: #0a0a0b;
+    color: #f5f3ee;
+    display: grid;
+    place-items: center;
+    padding: clamp(64px, 10vh, 120px) clamp(24px, 6vw, 72px);
+  }
+  .rev-mosaic {
+    position: absolute;
+    inset: -24px;
+    z-index: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    align-content: center;
+    pointer-events: none;
+    transform-origin: center;
+  }
+  .rev-mosaic-cell {
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: #141416;
+  }
+  .rev-mosaic-cell img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.26;
+    filter: brightness(0.76);
+  }
+  .rev-epilogue-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(
+      circle at 50% 50%,
+      rgba(10, 10, 11, 0.72) 0%,
+      rgba(10, 10, 11, 0.36) 62%,
+      rgba(10, 10, 11, 0.74) 100%
+    );
+  }
+  .rev-epilogue-body {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+    max-width: 680px;
+  }
+  .rev-epilogue-year {
+    font-family: var(--rev-num);
+    font-weight: 100;
+    font-size: clamp(76px, 13vw, 160px);
+    line-height: 0.88;
+    letter-spacing: 0.08em;
+    padding-left: 0.08em;
+    color: #fff;
+  }
+  .rev-epilogue-quote {
+    font-family: var(--rev-zh-serif);
+    font-weight: 300;
+    font-size: clamp(20px, 2.4vw, 30px);
+    letter-spacing: 0.36em;
+    padding-left: 0.36em;
+    color: rgba(255, 255, 255, 0.92);
+  }
+  :global(html:not([data-lang="zh"])) .rev-epilogue-quote {
+    letter-spacing: 0.1em;
+    padding-left: 0.1em;
+  }
+  .rev-epilogue-meta {
+    font-family: var(--rev-num);
+    font-weight: 200;
+    font-size: clamp(10px, 1vw, 12px);
+    letter-spacing: 0.24em;
+    padding-left: 0.24em;
+    line-height: 1.8;
+    color: rgba(255, 255, 255, 0.58);
+  }
+  .rev-epilogue-nav {
+    margin-top: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px 28px;
+  }
+  .rev-epilogue-link {
+    font-family: var(--rev-zh-sans);
+    font-weight: 300;
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.78);
+    border-bottom: 0.5px solid rgba(255, 255, 255, 0.28);
+    padding-bottom: 4px;
+    transition: color 0.2s var(--rev-ease), border-color 0.2s var(--rev-ease);
+  }
+  .rev-epilogue-link:hover {
+    color: #fff;
+    border-color: #fff;
+  }
+
+  @media (max-width: 640px) {
+    .rev-mosaic {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+      inset: -8px;
+    }
+    .rev-mosaic-cell {
+      aspect-ratio: 3 / 4;
+    }
+    .rev-cover-year {
+      font-size: clamp(78px, 24vw, 136px);
+    }
+    .rev-paper-stage {
+      width: 100%;
+      aspect-ratio: 1.42 / 1;
+    }
+  }
+
+  /* Reduced motion fallback: clean static vertical editorial flow */
+  @media (prefers-reduced-motion: reduce) {
+    .film-track {
+      height: auto;
+    }
+    .film-pin {
+      position: static;
+      height: auto;
+      overflow: visible;
+    }
+    .film-scene {
+      position: relative;
+      min-height: 100svh;
+      height: auto;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }
+    [data-cap],
+    .rev-paper-cap {
+      opacity: 1 !important;
+      transform: none !important;
+      transition: none !important;
+    }
+    .rev-paper-stage {
+      aspect-ratio: auto;
+      display: grid;
+      gap: 24px;
+      background: transparent;
+    }
+    .rev-paper-slide {
+      position: relative;
+      pointer-events: auto;
+    }
+    .rev-paper-caps {
+      display: grid;
+      gap: 16px;
+    }
+    .rev-paper-cap {
+      grid-area: auto;
+      pointer-events: auto;
+    }
+  }
+</style>

@@ -9,22 +9,32 @@
 import path from "node:path";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { importAfterframe } from "../src/sources/afterframe.mjs";
+import { importAfterframe, importReview2026 } from "../src/sources/afterframe.mjs";
 import { importOnsite } from "../src/sources/onsite.mjs";
 import { render } from "../src/render.mjs";
 import { GalleriesConfig } from "../src/manifest.mjs";
 import YAML from "yaml";
 import { r2Client, syncImages, buildSite, deployPages } from "../src/deploy.mjs";
+import { generateVideo } from "../src/video.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const [cmd, ...rest] = process.argv.slice(2);
-const flags = Object.fromEntries(rest.map((a) => a.replace(/^--/, "").split("=")).map(([k, v]) => [k, v ?? true]));
+const flags = {};
+for (let i = 0; i < rest.length; i++) {
+  const a = rest[i];
+  if (!a.startsWith("--")) continue;
+  const eq = a.indexOf("=");
+  if (eq !== -1) flags[a.slice(2, eq)] = a.slice(eq + 1);
+  else if (i + 1 < rest.length && !rest[i + 1].startsWith("--")) flags[a.slice(2)] = rest[++i];
+  else flags[a.slice(2)] = true;
+}
 loadDotenv(path.join(ROOT, ".env"));
 
 const paths = {
   root: ROOT,
   cacheDir: path.join(ROOT, ".cache", "originals"),
   galleries: path.join(ROOT, "content", "galleries.yaml"),
+  review2026: path.join(ROOT, "content", "review-2026.yaml"),
   outDir: path.join(ROOT, "site", "public", "i"),
   manifest: path.join(ROOT, "site", "src", "data", "manifest.json"),
 };
@@ -42,7 +52,11 @@ try {
   if (cmd === "import") {
     const config = GalleriesConfig.parse(YAML.parse(readFileSync(paths.galleries, "utf8")));
     const port = Number(flags.port || env("AFTERFRAME_MCP_PORT", config.afterframe.port));
-    await importAfterframe({ cacheDir: paths.cacheDir, port, config });
+    await importAfterframe({ cacheDir: paths.cacheDir, port, config, reviewConfigPath: paths.review2026 });
+  } else if (cmd === "import-review") {
+    const config = GalleriesConfig.parse(YAML.parse(readFileSync(paths.galleries, "utf8")));
+    const port = Number(flags.port || env("AFTERFRAME_MCP_PORT", config.afterframe.port));
+    await importReview2026({ cacheDir: paths.cacheDir, port, config, reviewConfigPath: paths.review2026 });
   } else if (cmd === "import-onsite") {
     const serverEnv = flags["server-env"] || env("ONSITE_SERVER_ENV");
     if (!serverEnv) throw new Error("ONSITE_SERVER_ENV (path to the old photo-location-server .env) is not set");
@@ -60,8 +74,27 @@ try {
       await buildSite({ root: ROOT, imageBase: t.imageBase });
       if (!flags["skip-pages"] && !flags["dry-run"]) await deployPages({ root: ROOT, project: t.project, branch: t.branch });
     }
+  } else if (cmd === "video") {
+    const config = GalleriesConfig.parse(YAML.parse(readFileSync(paths.galleries, "utf8")));
+    const port = Number(flags.port || env("AFTERFRAME_MCP_PORT", config.afterframe.port));
+    const style = typeof flags.style === "string" ? flags.style : "wrapped";
+    await generateVideo({
+      root: ROOT,
+      dir: typeof flags.dir === "string" ? flags.dir : undefined,
+      collection: typeof flags.collection === "string" ? flags.collection : undefined,
+      port,
+      style,
+      out: typeof flags.out === "string" ? flags.out : path.join(ROOT, `2026-${style}.mp4`),
+      music: typeof flags.music === "string" ? flags.music : undefined,
+      title: typeof flags.title === "string" ? flags.title : undefined,
+      subtitle: typeof flags.subtitle === "string" ? flags.subtitle : undefined,
+      lang: flags.lang === "en" ? "en" : "zh",
+      fps: flags.fps ? Number(flags.fps) : 30,
+      max: flags.max ? Number(flags.max) : 0,
+      safeGuide: Boolean(flags["safe-guide"]),
+    });
   } else {
-    console.error("usage: publish <import|import-onsite|render|sync-images|deploy> [--port=41706] [--server-env=PATH] [--image-base=/i] [--force] [--mock] [--dry-run] [--prune] [--skip-images] [--skip-pages] [--branch=main]");
+    console.error("usage: publish <import|import-review|import-onsite|render|video|sync-images|deploy> [--style=wrapped|contact-sheet|color-spectrum|beat-cut|editorial|journey-map] [--dir=PATH] [--collection=NAME] [--out=FILE.mp4] [--music=BGM.mp3] [--lang=zh|en] [--fps=30] [--safe-guide]");
     process.exit(2);
   }
 } catch (err) {

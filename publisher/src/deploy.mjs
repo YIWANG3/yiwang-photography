@@ -91,6 +91,14 @@ async function listWanted(manifestPath) {
     for (const it of g.items) for (const w of it.sizes) keys.add(`${it.id}/${w}.webp`);
     if (g.share) keys.add(`${g.cover}/og.jpg`);
   }
+  if (m.review2026) {
+    const r = m.review2026;
+    for (const w of r.hero.sizes) keys.add(`${r.hero.id}/${w}.webp`);
+    if (r.share) keys.add(`${r.hero.id}/og.jpg`);
+    for (const ch of r.chapters) {
+      for (const it of ch.items) for (const w of it.sizes) keys.add(`${it.id}/${w}.webp`);
+    }
+  }
   return keys;
 }
 

@@ -87,6 +87,78 @@ export const Item = z.object({
   tint: z.string().regex(/^#[0-9a-f]{6}$/).nullable().default(null), // its colour, for the ambient light behind it
 });
 
+export const ReviewPhotoConfig = z.object({
+  stem: z.string().min(1),
+  place: z.string().optional(),
+  zh_place: z.string().optional(),
+  caption: z.string().optional(),
+  zh_caption: z.string().optional(),
+  series: z.string().optional(),
+});
+
+export const ReviewChapterConfig = z.object({
+  id: z.string().min(1),
+  numeral: z.string().min(1),
+  months: z.string().min(1),
+  title: z.string().min(1),
+  subtitle: z.string().default(""),
+  zh: z.object({
+    months: z.string().optional(),
+    title: z.string().optional(),
+    subtitle: z.string().optional(),
+  }).default({}),
+  photos: z.array(ReviewPhotoConfig).min(1),
+});
+
+export const Review2026Config = z.object({
+  year: z.number().int(),
+  collection: z.string().min(1),
+  year_collection: z.string().optional(),
+  hero: z.string().min(1),
+  title: z.string().min(1),
+  subtitle: z.string().default(""),
+  zh: z.object({
+    title: z.string().optional(),
+    subtitle: z.string().optional(),
+  }).default({}),
+  chapters: z.array(ReviewChapterConfig).min(1),
+});
+
+export const ReviewItem = Item.extend({
+  stem: z.string().optional(),
+  zh_place: z.string().nullable().default(null),
+  caption: z.string().default(""),
+  zh_caption: z.string().default(""),
+  series: z.string().nullable().default(null),
+});
+
+export const Review2026 = z.object({
+  year: z.number().int(),
+  title: z.string(),
+  subtitle: z.string(),
+  zh: z.object({ title: z.string().optional(), subtitle: z.string().optional() }).default({}),
+  hero: ReviewItem,
+  share: z.object({ w: z.number().int(), h: z.number().int() }).nullable().default(null),
+  stats: z.object({
+    total_year_shots: z.number().int().nullable().default(null),
+    review_singles: z.number().int(),
+    curated_count: z.number().int(),
+    active_months: z.number().int(),
+    peak_month: z.string().nullable().default(null),
+    months: z.array(z.object({ month: z.string(), count: z.number().int() })),
+    cameras: z.array(z.object({ name: z.string(), count: z.number().int() })),
+  }),
+  chapters: z.array(z.object({
+    id: z.string(),
+    numeral: z.string(),
+    months: z.string(),
+    title: z.string(),
+    subtitle: z.string(),
+    zh: z.object({ months: z.string().optional(), title: z.string().optional(), subtitle: z.string().optional() }).default({}),
+    items: z.array(ReviewItem).min(1),
+  })),
+});
+
 export const Manifest = z.object({
   version: z.literal(1),
   generated_at: z.string(),
@@ -100,4 +172,5 @@ export const Manifest = z.object({
     items: z.array(Item).min(1),
   })),
   recent: z.array(z.string()),
+  review2026: Review2026.optional(),
 });

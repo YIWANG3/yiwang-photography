@@ -11,8 +11,10 @@
   },
   "scripts": {
     "import": "node publisher/bin/publish.mjs import",
+    "import:review": "node publisher/bin/publish.mjs import-review",
     "import:onsite": "node publisher/bin/publish.mjs import-onsite",
     "render": "node publisher/bin/publish.mjs render",
+    "video": "node publisher/bin/publish.mjs video",
     "sync-images": "node publisher/bin/publish.mjs sync-images",
     "deploy": "node publisher/bin/publish.mjs deploy",
     "dev": "npm run dev -w site",

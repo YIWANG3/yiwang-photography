@@ -9,3 +9,7 @@ site/src/data/manifest.json
 .claude/
 !.env.example
 .wrangler/
+*.mp4
+remotion-poc/node_modules/
+remotion-poc/public/photos/
+remotion-poc/public/fonts/
