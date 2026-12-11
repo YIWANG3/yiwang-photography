@@ -56,7 +56,7 @@ a:focus-visible { border-radius: 4px; }
 
 /* Sidebar annual special 4-frame collage cover card */
 .annual-card { position: relative; flex: none; display: flex; flex-direction: column; justify-content: space-between; height: 88px; padding: 10px 12px; overflow: hidden; border-radius: 0; background: #101114; color: #fff; isolation: isolate; }
-.annual-card-collage { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: #0c0d0f; transition: transform .7s var(--ease); }
+.annual-card-collage { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; background: #0c0d0f; transition: transform .7s var(--ease); }
 .annual-card-collage img { width: 100%; height: 100%; max-width: none; object-fit: cover; filter: brightness(.74) saturate(1.06); }
 .annual-card-scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(8, 10, 14, .42) 0%, rgba(8, 10, 14, .18) 46%, rgba(8, 10, 14, .78) 100%); }
 .annual-card-top, .annual-card-foot { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -143,9 +143,11 @@ main { padding: clamp(22px, 3.2vh, 40px) var(--gutter) clamp(48px, 8vw, 96px) cl
   main { padding-left: var(--gutter); padding-top: 20px; }
 }
 
-/* Home: 2026 Year in Light editorial monograph entry (4-frame collage, compact & consistent with sidebar). */
-.review-entry { position: relative; display: block; overflow: hidden; border-radius: 0; margin-bottom: clamp(24px, 3.4vw, 44px); min-height: clamp(156px, 16vw, 220px); color: #f5f3ee; background: #0c0d0f; isolation: isolate; }
-.review-entry-bg { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; background: #0c0d0f; overflow: hidden; transition: transform .9s var(--ease); }
+/* Home: 2026 Year in Light editorial monograph entry (4-frame seamless collage, aligned to .covers 7% mat inset). */
+.review-entry { position: relative; display: block; overflow: hidden; border-radius: 0; margin: 0 calc((100% - 2 * var(--gap)) / 3 * .07) clamp(24px, 3.4vw, 44px); min-height: clamp(156px, 16vw, 220px); color: #f5f3ee; background: #0c0d0f; isolation: isolate; }
+@media (max-width: 1180px) { .review-entry { margin-inline: calc((100% - var(--gap)) / 2 * .07); } }
+@media (max-width: 520px) { .review-entry { margin-inline: 7%; } }
+.review-entry-bg { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; background: #0c0d0f; overflow: hidden; transition: transform .9s var(--ease); }
 .review-entry-bg img { width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: center 46%; filter: brightness(.76) saturate(1.06); transition: opacity var(--t-enter) var(--ease); }
 .review-entry-scrim { position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(8, 9, 12, .44) 0%, rgba(8, 9, 12, .16) 46%, rgba(8, 9, 12, .78) 100%); }
 .review-entry-body { position: relative; z-index: 2; min-height: clamp(156px, 16vw, 220px); display: flex; flex-direction: column; justify-content: space-between; padding: clamp(18px, 2.4vw, 28px) clamp(20px, 2.8vw, 34px); }
